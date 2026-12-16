@@ -1,7 +1,7 @@
 {
   "run_status": "COMPLETE",
   "stopped_at": null,
-  "issue_count": 15,
+  "issue_count": 16,
   "issues": [
     {
       "id": "ISS-001",
@@ -231,6 +231,26 @@
       "message": "UK Accounts payable (trade): the trial balance shows 1,210,000.00 GBP (tb_uk.csv:L9) but the subledger total is 1,165,000.00 (subledger_controls.csv:L5), 45,000.00 more. The files do not show which is right, so the statements use the trial balance, the book of record, and the gap is flagged for the finance team. The Accounts receivable (trade) gap is the same size, which suggests one item booked into both control accounts; if so, net assets are not affected.",
       "refs": [
         "tb_uk.csv:L9"
+      ]
+    },
+    {
+      "id": "ISS-016",
+      "severity": "RECORD",
+      "stage": "7 statements",
+      "category": "figures_null",
+      "file": "tb_uk.csv",
+      "line": 3,
+      "amount": null,
+      "currency": null,
+      "action": "blocked",
+      "message": "Because of ISS-010 (closing_rate_missing), these control figures are null: group_profit, profit_owners, total_assets, total_equity, sgd_bank_gbp. No value is put in their place; control_figures file null_reasons and the statements say the same. Every other figure is complete.",
+      "refs": [
+        "ISS-010",
+        "group_profit",
+        "profit_owners",
+        "total_assets",
+        "total_equity",
+        "sgd_bank_gbp"
       ]
     }
   ]

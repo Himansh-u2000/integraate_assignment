@@ -1,7 +1,12 @@
-"""Command line:  python -m northwind run   (on Windows also: py -m northwind run)
+"""Command line (on Windows also: py -m northwind ...):
 
-Exit codes: 0 = complete, 1 = stopped by a gate (see output/issues.json),
-2 = the settings file is missing or wrong.
+  python -m northwind run               consolidate and write every output
+  python -m northwind explain <figure>  show a figure down to its source rows
+  python -m northwind verify            re-run and compare with the committed outputs
+
+Exit codes: 0 = complete (explain: found; verify: MATCH), 1 = stopped by a gate
+(see output/issues.json), or not found, or no match; 2 = the settings file is
+missing or wrong.
 """
 
 from __future__ import annotations
@@ -10,7 +15,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import pipeline
+from . import audit, pipeline
 from .model import Severity
 from .settings import DEFAULT_SETTINGS_FILE, Settings, SettingsError, load_settings
 
@@ -25,6 +30,14 @@ def main(argv: list[str] | None = None) -> int:
     run_command.add_argument("--settings", type=Path, default=DEFAULT_SETTINGS_FILE, help="settings file (default: config/settings.toml)")
     run_command.add_argument("--data-dir", type=Path, help="read the data files from this folder instead")
     run_command.add_argument("--output-dir", type=Path, help="write the outputs to this folder instead")
+    explain_command = commands.add_parser("explain", help="show a figure down to its postings, rates, rules and source rows")
+    explain_command.add_argument("figure", help="a control figure (total_assets), an account (1100), a statement key or a posting id")
+    explain_command.add_argument("--full", action="store_true", help="show each rule in full")
+    verify_command = commands.add_parser("verify", help="run again into an empty folder and compare with the committed outputs")
+    for command in (explain_command, verify_command):
+        command.add_argument("--settings", type=Path, default=DEFAULT_SETTINGS_FILE, help="settings file (default: config/settings.toml)")
+        command.add_argument("--data-dir", type=Path, help="read the data files from this folder instead")
+        command.add_argument("--output-dir", type=Path, help="the outputs to use (default: the settings' output folder)")
     args = parser.parse_args(argv)
 
     try:
@@ -32,6 +45,18 @@ def main(argv: list[str] | None = None) -> int:
     except SettingsError as exc:
         print(f"Settings error: {exc}", file=sys.stderr)
         return 2
+
+    if args.command == "explain":
+        try:
+            print(audit.explain(settings, args.figure, full=args.full))
+        except audit.AuditError as exc:
+            print(f"explain: {exc}", file=sys.stderr)
+            return 1
+        return 0
+    if args.command == "verify":
+        ok, report = audit.verify(settings)
+        print("\n".join(report))
+        return 0 if ok else 1
 
     result = pipeline.run(settings)
     _print_summary(settings, result)

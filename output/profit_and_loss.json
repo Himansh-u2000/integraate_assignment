@@ -1,0 +1,181 @@
+{
+  "statement": "Consolidated profit and loss",
+  "group": "Northwind Group",
+  "period": "2024-01-01 to 2024-12-31",
+  "currency": "GBP",
+  "signs": "income is positive and costs are negative, so each section adds up to its total",
+  "rounding": "each line and each total is rounded once from full precision; rounding_difference is what the rounded parts miss of the rounded total",
+  "included": "IN only from its acquisition date; its results before that belong to the net assets bought (eliminated in eliminations.csv)",
+  "sections": [
+    {
+      "section": "revenue",
+      "label": "Revenue",
+      "lines": [
+        {
+          "key": "4100",
+          "label": "Revenue",
+          "accounts": [
+            "4100"
+          ],
+          "amount": 28301607.81
+        },
+        {
+          "key": "4200",
+          "label": "Intercompany management fee income",
+          "accounts": [
+            "4200"
+          ],
+          "amount": 0.00
+        }
+      ],
+      "rounding_difference": 0.00,
+      "total": 28301607.81
+    },
+    {
+      "section": "cost_of_sales",
+      "label": "Cost of sales",
+      "lines": [
+        {
+          "key": "5100",
+          "label": "Cost of sales",
+          "accounts": [
+            "5100"
+          ],
+          "amount": -15216592.61
+        }
+      ],
+      "rounding_difference": 0.00,
+      "total": -15216592.61,
+      "then": {
+        "key": "gross_profit",
+        "label": "Gross profit",
+        "amount": 13085015.20,
+        "rounding_difference": 0.00
+      }
+    },
+    {
+      "section": "operating_expenses",
+      "label": "Operating expenses",
+      "lines": [
+        {
+          "key": "6100",
+          "label": "Staff costs",
+          "accounts": [
+            "6100"
+          ],
+          "amount": -5377709.98
+        },
+        {
+          "key": "6200",
+          "label": "Rent and occupancy",
+          "accounts": [
+            "6200"
+          ],
+          "amount": -789466.86
+        },
+        {
+          "key": "6300",
+          "label": "Intercompany management fees",
+          "accounts": [
+            "6300"
+          ],
+          "amount": 0.00
+        },
+        {
+          "key": "6400",
+          "label": "Depreciation",
+          "accounts": [
+            "6400"
+          ],
+          "amount": -1010034.30
+        },
+        {
+          "key": "6500",
+          "label": "Other operating expenses",
+          "accounts": [
+            "6500"
+          ],
+          "amount": -1712713.25
+        }
+      ],
+      "rounding_difference": 0.00,
+      "total": -8889924.39,
+      "then": {
+        "key": "operating_profit",
+        "label": "Operating profit",
+        "amount": 4195090.81,
+        "rounding_difference": 0.00
+      }
+    },
+    {
+      "section": "finance_costs",
+      "label": "Finance costs",
+      "lines": [
+        {
+          "key": "7100",
+          "label": "Finance costs",
+          "accounts": [
+            "7100"
+          ],
+          "amount": -300580.07
+        }
+      ],
+      "rounding_difference": 0.00,
+      "total": -300580.07
+    },
+    {
+      "section": "foreign_exchange",
+      "label": "Foreign exchange gains and losses",
+      "lines": [
+        {
+          "key": "7300",
+          "label": "Foreign exchange gains and losses",
+          "accounts": [
+            "7300"
+          ],
+          "amount": null,
+          "reason": "Cannot be worked out from the inputs: it includes tb_uk.csv:L3/revalue-fx, which is null. Nothing is put in its place. See ISS-010 in issues.json."
+        }
+      ],
+      "rounding_difference": null,
+      "total": null,
+      "reason": "Cannot be worked out from the inputs: it includes tb_uk.csv:L3/revalue-fx, which is null. Nothing is put in its place. See ISS-010 in issues.json.",
+      "then": {
+        "key": "profit_before_tax",
+        "label": "Profit before tax",
+        "amount": null,
+        "rounding_difference": null,
+        "reason": "Cannot be worked out from the inputs: it includes tb_uk.csv:L3/revalue-fx, which is null. Nothing is put in its place. See ISS-010 in issues.json."
+      }
+    },
+    {
+      "section": "income_tax",
+      "label": "Income tax",
+      "lines": [
+        {
+          "key": "8100",
+          "label": "Income tax expense",
+          "accounts": [
+            "8100"
+          ],
+          "amount": -1051738.12
+        }
+      ],
+      "rounding_difference": 0.00,
+      "total": -1051738.12,
+      "then": {
+        "key": "profit_for_the_year",
+        "label": "Profit for the year",
+        "amount": null,
+        "rounding_difference": null,
+        "reason": "Cannot be worked out from the inputs: it includes tb_uk.csv:L3/revalue-fx, which is null. Nothing is put in its place. See ISS-010 in issues.json."
+      }
+    }
+  ],
+  "profit_for_the_year_attributable_to": {
+    "owners_of_the_parent": null,
+    "non_controlling_interest": 60858.06,
+    "rounding_difference": null,
+    "owners_of_the_parent_reason": "Cannot be worked out from the inputs: it includes tb_uk.csv:L3/revalue-fx, which is null. Nothing is put in its place. See ISS-010 in issues.json."
+  }
+}

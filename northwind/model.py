@@ -166,7 +166,10 @@ class Posting:
     derived_from: tuple[str, ...]
     rate_ref: str | None = None
     decision_id: str | None = None
-    rate: Decimal | None = None  # units of the line's currency per 1 GBP; None if not a single rate
+    # Units of the posting's currency per 1 GBP. For a GBP posting made from a
+    # foreign-currency amount (policy 3 retranslation, policy 5 in transit) it
+    # is the rate applied to that amount; the rule names the amount.
+    rate: Decimal | None = None
     pre_acquisition: bool = False
     mapped_by: str | None = None  # how the group account was chosen (map-file row, group code, A-..., D-...)
     journal: str | None = None

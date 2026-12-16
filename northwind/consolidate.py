@@ -48,11 +48,17 @@ HALF_CENT = Decimal("0.005")  # a figure recorded to the cent is at most this fa
 _CURRENCY = re.compile(r"[A-Z]{3}")
 
 
+# Rows of the statement of changes in equity. Each entry that touches an equity
+# account says which row its equity postings belong to.
+OPENING, PROFIT, TRANSLATION, ACQUISITION = "opening", "profit", "translation", "acquisition"
+
+
 @dataclass(frozen=True)
 class Entry:
     id: str
     title: str
     postings: tuple[Posting, ...]
+    equity_row: str = ""  # OPENING, PROFIT, TRANSLATION or ACQUISITION; "" if it touches no equity account
 
 
 @dataclass(frozen=True)
@@ -73,6 +79,7 @@ class Reconciliation:
     buyer_says: Decimal | None  # as the buyer booked it
     causes: tuple[Cause, ...]
     unexplained: Decimal | None
+    note: str = ""  # what each side shows, in the invoices' own currency
 
     @property
     def difference(self) -> Decimal | None:
@@ -272,6 +279,7 @@ class _Consolidator:
                 message=f"Intercompany {seller}/{buyer}: {text}. The files do not show which side is right, so the "
                 "difference it leaves is null.",
                 action=Action.BLOCKED,
+                refs=(f"elim/ic-balances/{seller}-{buyer}/3", f"elim/ic-pl/{seller}-{buyer}/3"),
                 file=invoice.ref.file,
                 line=invoice.ref.line,
                 amount=invoice.doc_amount,
@@ -306,6 +314,7 @@ class _Consolidator:
                     action=Action.BLOCKED,
                     amount=gap,
                     currency=self.gbp,
+                    refs=(f"{entry_id}/3",),
                 )
             lines.append(self._post(f"{entry_id}/3", "elimination", GROUP, self.fx, self.gbp, None,
                                     "intercompany balances: difference the files do not explain (null)", tuple(p.id for p in rec + pay)))
@@ -329,7 +338,7 @@ class _Consolidator:
                 "policy 5: the exchange difference left after eliminating intercompany income (translated at the seller's "
                 "average rate) and expense (at the buyer's own booking rates)" if remainder is not None
                 else "the difference left after eliminating intercompany income and expense: not explained by the files (null)",
-                tuple(p.id for p in inc + exp),
+                tuple(p.id for p in inc + exp) + tuple(str(i.ref) for i in own(a) + own(b)),
             ),
         ]
         self._add_entry(entry_id, f"Eliminate intercompany income and expense {seller}/{buyer}", lines)
@@ -342,7 +351,8 @@ class _Consolidator:
         booked_exp = [p for p in exp if p.kind in ("tb", "journal")]
         transit_refs = tuple(str(s.ref) for s in in_transit)
         causes = [
-            Cause(f"in transit at the year end, recorded for {buyer} at the closing rate (policy 5)", _neg(_sum(transit_pay)), transit_refs),
+            Cause(f"in transit at the year end, recorded for {buyer} at the closing rate (policy 5)", _neg(_sum(transit_pay)),
+                  transit_refs + tuple(p.id for p in transit_pay)),
             Cause(f"{buyer}'s foreign-currency payable retranslated at the closing rate (policy 3)",
                   _neg(_sum([p for p in revalued if p.entity == buyer])), tuple(p.id for p in revalued)),
         ]
@@ -350,17 +360,24 @@ class _Consolidator:
         explained = _sum([ZERO] + [x.amount for x in causes])
         diff = None if seller_says is None or buyer_says is None else seller_says - buyer_says
         left = None if diff is None or explained is None else diff - explained
-        self.reconciliations.append(Reconciliation(seller, buyer, "balances", seller_says, buyer_says, tuple(causes), left))
+        currencies = {i.doc_currency for i in invoices}
+        note = ""
+        if len(currencies) == 1:
+            (cur,) = currencies
+            note = (f"{seller}'s invoices to {buyer} total {_show(sum((i.doc_amount for i in own(seller)), ZERO))} {cur}; "
+                    f"{buyer} recorded {_show(sum((i.doc_amount for i in own(buyer)), ZERO))} {cur}")
+        self.reconciliations.append(Reconciliation(seller, buyer, "balances", seller_says, buyer_says, tuple(causes), left, note))
         pl_causes = [
-            Cause(f"in transit at the year end, recorded for {buyer} at the closing rate (policy 5)", _sum(transit_exp), transit_refs),
+            Cause(f"in transit at the year end, recorded for {buyer} at the closing rate (policy 5)", _sum(transit_exp),
+                  transit_refs + tuple(p.id for p in transit_exp)),
             Cause("exchange difference: income at the seller's average rate, expense at the buyer's booking rates (policy 5, to 7300)",
-                  _neg(remainder), tuple(str(i.ref) for i in own(a) + own(b))),
+                  _neg(remainder), (f"{entry_id}/3",)),
         ]
         seller_pl, buyer_pl = _neg(inc_total), _sum(booked_exp)
         explained = _sum([ZERO] + [x.amount for x in pl_causes])
         diff = None if seller_pl is None or buyer_pl is None else seller_pl - buyer_pl
         left = None if diff is None or explained is None else diff - explained
-        self.reconciliations.append(Reconciliation(seller, buyer, "income and expense", seller_pl, buyer_pl, tuple(pl_causes), left))
+        self.reconciliations.append(Reconciliation(seller, buyer, "income and expense", seller_pl, buyer_pl, tuple(pl_causes), left, note))
 
         matched = len(sold.keys() & bought.keys())
         return (
@@ -504,11 +521,11 @@ class _Consolidator:
                 action=Action.BLOCKED,
                 amount=gap,
                 currency=self.gbp,
-                refs=tuple(p.id for p in invested),
+                refs=tuple(p.id for p in invested) + (f"{entry_id}/3",),
             )
-            self._add_entry(entry_id, f"Eliminate the investment in {sub.id}", lines)
+            self._add_entry(entry_id, f"Eliminate the investment in {sub.id}", lines, OPENING)
             return f"{sub.id}: goodwill unknown (null)"
-        self._add_entry(entry_id, f"Eliminate the investment in {sub.id}", lines)
+        self._add_entry(entry_id, f"Eliminate the investment in {sub.id}", lines, OPENING)
         return f"{sub.id}: investment {_show2(cost)} against share capital, no goodwill"
 
     def _acquired_in_year(self, sub: Entity, invested: list[Posting], note: AcquisitionNote) -> str:
@@ -530,7 +547,7 @@ class _Consolidator:
             return f"{sub.id}: acquisition note not supported"
         share = sub.ownership_pct / 100
         net_assets_gbp = _neg(_sum(bought))
-        goodwill_local = note.consideration.value - share * net_assets_local
+        goodwill_local = _tidy(note.consideration.value - share * net_assets_local)
         spot = self.rates.spot(sub.currency, sub.acquisition_date)
         parent_spot = self.rates.spot(self.parent.currency, sub.acquisition_date)
         goodwill_gbp = goodwill_local / spot.value if spot else None
@@ -550,7 +567,7 @@ class _Consolidator:
             f"{entry_id}/{n + 1}", "elimination", self.parent.id, invested[0].group_account, self.parent.currency, _neg(cost_gbp),
             f"policy 4: remove {self.parent.id}'s investment in {sub.id} (cost {_show(cost_local)} {self.parent.currency})",
             tuple(p.id for p in invested), amount_local=-cost_local, rate=invested[0].rate, rate_ref=invested[0].rate_ref))
-        nci_local = (1 - share) * net_assets_local
+        nci_local = _tidy((1 - share) * net_assets_local)
         lines.append(self._post(
             f"{entry_id}/{n + 2}", "elimination", sub.id, self.account("non_controlling_interest"), sub.currency,
             None if net_assets_gbp is None else -(1 - share) * net_assets_gbp,
@@ -581,12 +598,12 @@ class _Consolidator:
                     action=Action.BLOCKED,
                     amount=cost_local - exact_cost,
                     currency=self.parent.currency,
-                    refs=tuple(p.id for p in invested),
+                    refs=tuple(p.id for p in invested) + (f"{entry_id}/{n + 4}",),
                 )
             lines.append(self._post(f"{entry_id}/{n + 4}", "elimination", GROUP, self.fx, self.gbp, None,
                                     "difference between the investment and the acquisition note: unknown (null)",
                                     tuple(p.id for p in invested) + note_refs))
-            self._add_entry(entry_id, f"Eliminate the investment in {sub.id} at acquisition", lines)
+            self._add_entry(entry_id, f"Eliminate the investment in {sub.id} at acquisition", lines, ACQUISITION)
             self.goodwill[sub.id] = (goodwill_local, goodwill_gbp, note_refs + (f"{entry_id}/{n + 3}",))
             return f"{sub.id}: investment does not agree with the note (null difference)"
         if residual != ZERO:
@@ -595,7 +612,7 @@ class _Consolidator:
                 f"{self.parent.id} recorded the consideration as {_show(cost_local)} {self.parent.currency}, rounded to the cent "
                 f"(exact: {exact_cost.quantize(Decimal('0.000001'))}); this is the GBP difference that rounding leaves",
                 tuple(p.id for p in invested) + note_refs))
-        self._add_entry(entry_id, f"Eliminate the investment in {sub.id} at acquisition", lines)
+        self._add_entry(entry_id, f"Eliminate the investment in {sub.id} at acquisition", lines, ACQUISITION)
         self.goodwill[sub.id] = (goodwill_local, goodwill_gbp, note_refs + (f"{entry_id}/{n + 3}",))
         return (f"{sub.id}: net assets {_show2(net_assets_local)} {sub.currency} removed against cost {_show2(cost_gbp)}; "
                 f"goodwill {_show2(goodwill_local)} {sub.currency}, NCI {_show2(nci_local)} {sub.currency}")
@@ -618,10 +635,23 @@ class _Consolidator:
                     "the non-controlling interest is measured at its share of net assets, so it has no goodwill")
             entry_id = f"goodwill/{sub_id}"
             common = dict(rate=closing.value if closing else None, rate_ref=closing.ref_text if closing else None)
-            self._add_entry(entry_id, f"Retranslate goodwill on {sub_id}", [
+            self._add_entry(entry_id, f"Retranslate goodwill on {sub_id}", equity_row=TRANSLATION, postings=[
                 self._post(f"{entry_id}/1", "goodwill", sub_id, self.account("goodwill"), self.gbp, change, rule, refs, **common),
                 self._post(f"{entry_id}/2", "goodwill", sub_id, reserve, self.gbp, _neg(change), rule, refs, **common),
             ])
+            if closing is None:
+                why = self.rates.why_missing(sub.currency, "closing", self.settings.fy_end, self.settings.fy_end)
+                self.log.record(
+                    stage=STAGE,
+                    category="closing_rate_missing",
+                    message=(f"Goodwill on {sub_id} is {_show2(local)} {sub.currency} (policy 4: held in {sub.currency}), but it cannot "
+                             f"be retranslated at the closing rate: {why}. Goodwill at the year end and its exchange difference are "
+                             "null, and so is every total that needs them."),
+                    action=Action.BLOCKED,
+                    amount=local,
+                    currency=sub.currency,
+                    refs=(f"{entry_id}/1", f"{entry_id}/2"),
+                )
             details.append(f"goodwill {sub_id} {_show2(at_closing) if at_closing is not None else 'null'} at closing")
 
         for sub in self.inputs.entities:
@@ -638,7 +668,7 @@ class _Consolidator:
             rule = (f"the non-controlling interest's {_show(100 - sub.ownership_pct)}% share of {sub.id}'s profit since acquisition"
                     + (f" ({_show2(profit)} GBP)" if profit is not None else " (unknown: null)")
                     + ", moved from retained earnings to the non-controlling interest")
-            self._add_entry(entry_id, f"Non-controlling interest in {sub.id}'s profit", [
+            self._add_entry(entry_id, f"Non-controlling interest in {sub.id}'s profit", equity_row=PROFIT, postings=[
                 self._post(f"{entry_id}/1", "nci", sub.id, self.account("retained_earnings"), self.gbp, share, rule, tuple(p.id for p in results)),
                 self._post(f"{entry_id}/2", "nci", sub.id, nci_account, self.gbp, _neg(share), rule, tuple(p.id for p in results)),
             ])
@@ -657,7 +687,7 @@ class _Consolidator:
             entry_id = f"nci/{sub.id}/translation"
             rule = (f"the non-controlling interest's {_show(100 - sub.ownership_pct)}% share of {sub.id}'s translation difference"
                     + (f" ({assumption})" if td_share is not None else f": unknown (null), {why}"))
-            self._add_entry(entry_id, f"Non-controlling interest in {sub.id}'s translation difference", [
+            self._add_entry(entry_id, f"Non-controlling interest in {sub.id}'s translation difference", equity_row=TRANSLATION, postings=[
                 self._post(f"{entry_id}/1", "nci", sub.id, reserve, self.gbp, _neg(td_share), rule, (td_id,)),
                 self._post(f"{entry_id}/2", "nci", sub.id, nci_account, self.gbp, td_share, rule, (td_id,)),
             ])
@@ -685,7 +715,7 @@ class _Consolidator:
                     message=f"The non-controlling interest's share of {sub.id}'s translation difference is null: {why}. "
                     "The translation reserve and the non-controlling interest are therefore null too.",
                     action=Action.BLOCKED,
-                    refs=(td_id,),
+                    refs=(td_id, f"{entry_id}/1", f"{entry_id}/2"),
                 )
             details.append(f"NCI {sub.id}: profit share {_show2(share) if share is not None else 'null'}, "
                            f"translation share {_show2(td_share) if td_share is not None else 'null'}")
@@ -703,7 +733,7 @@ class _Consolidator:
             rule = (f"opening translation reserve {_show(row.amount)} ({row.ref}): last year's exchange differences, carried "
                     "inside the parent's opening equity until now, shown in the translation reserve as last year's report does")
             entry_id = "reclass/opening-translation-reserve"
-            self._add_entry(entry_id, "Show the opening translation reserve", [
+            self._add_entry(entry_id, "Show the opening translation reserve", equity_row=OPENING, postings=[
                 self._post(f"{entry_id}/1", "reclass", GROUP, self.account("retained_earnings"), self.gbp, row.amount, rule, (str(row.ref),)),
                 self._post(f"{entry_id}/2", "reclass", GROUP, reserve, self.gbp, -row.amount, rule, (str(row.ref),)),
             ])
@@ -919,9 +949,9 @@ class _Consolidator:
                        amount_local=amount_local, amount_gbp=amount_gbp, rule=rule, derived_from=tuple(derived_from),
                        rate=rate, rate_ref=rate_ref, pre_acquisition=pre_acquisition)
 
-    def _add_entry(self, entry_id: str, title: str, postings: list[Posting | None]) -> None:
+    def _add_entry(self, entry_id: str, title: str, postings: list[Posting | None], equity_row: str = "") -> None:
         kept = tuple(p for p in postings if p is not None)
-        self.entries.append(Entry(entry_id, title, kept))
+        self.entries.append(Entry(entry_id, title, kept, equity_row))
         self.postings.extend(kept)
 
 
@@ -946,6 +976,12 @@ def _round(amount: Decimal) -> Decimal:
 
 def _show(amount: Decimal) -> str:
     return f"{amount:,}"
+
+
+def _tidy(amount: Decimal) -> Decimal:
+    """Drop trailing zeros past the cent (147600000.000 -> 147600000.00); never changes the value."""
+    cents = amount.quantize(Decimal("0.01"))
+    return cents if cents == amount else amount
 
 
 def _show2(amount: Decimal) -> str:

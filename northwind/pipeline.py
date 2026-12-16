@@ -1,14 +1,14 @@
 """One run: inputs in, outputs out. Deterministic, offline, no AI.
 
-Build status (step 5 of 8): stage 1 checks that every input exists, takes its
-fingerprint and reads it; stage 2 turns the three trial balances into one shape
-and checks them; stage 3 gives every line a group account; stage 4 checks the
-manual journals and posts the valid ones; stage 5 translates every line into
-GBP; stage 6 consolidates (intercompany, investments, goodwill, NCI, opening
-equity) and checks the subledgers; stage 8 checks that no input changed during
-the run and writes issues.json, eliminations.csv and run_manifest.json.
-Stage 7 arrives in build step 6.
-Statements will be written only when every STOP gate passes.
+Stage 1 checks that every input exists, takes its fingerprint and reads it;
+stage 2 turns the three trial balances into one shape and checks them; stage 3
+gives every line a group account; stage 4 checks the manual journals and posts
+the valid ones; stage 5 translates every line into GBP; stage 6 consolidates
+(intercompany, investments, goodwill, NCI, opening equity) and checks the
+subledgers; stage 7 builds the statements and control figures and checks them;
+stage 8 checks that no input changed during the run and writes every output.
+Statements are written only when every STOP gate passes; otherwise only
+issues.json and run_manifest.json.
 """
 
 from __future__ import annotations
@@ -26,8 +26,9 @@ from .model import Issue
 from .mapping import map_accounts
 from .money import MoneyRules
 from .normalise import normalise
-from .outputs import ELIMINATIONS_FILE, eliminations_csv
+from .outputs import CONSOLIDATED_TB_FILE, ELIMINATIONS_FILE, consolidated_tb_csv, eliminations_csv, lineage_document
 from .settings import Settings
+from .statements import build_statements
 from .translate import translate
 from .write import encode_json, write_bytes
 
@@ -40,6 +41,9 @@ STAGE_WRITE = "8 write"
 ISSUES_FILE = "issues.json"
 MANIFEST_FILE = "run_manifest.json"
 LINEAGE_FILE = "lineage.json"
+BALANCE_SHEET_FILE = "balance_sheet.json"
+PROFIT_AND_LOSS_FILE = "profit_and_loss.json"
+CHANGES_IN_EQUITY_FILE = "changes_in_equity.json"
 
 FINGERPRINT_NOTE = (
     "Fingerprints are SHA-256 of each file, with CRLF line endings read as LF, "
@@ -54,11 +58,11 @@ def known_output_names(settings: Settings) -> tuple[str, ...]:
     never be mistaken for the current one. Other files are left alone.
     """
     return (
-        "consolidated_tb.csv",
-        "balance_sheet.json",
-        "profit_and_loss.json",
-        "changes_in_equity.json",
-        "eliminations.csv",
+        CONSOLIDATED_TB_FILE,
+        BALANCE_SHEET_FILE,
+        PROFIT_AND_LOSS_FILE,
+        CHANGES_IN_EQUITY_FILE,
+        ELIMINATIONS_FILE,
         ISSUES_FILE,
         settings.control_figures_file,
         LINEAGE_FILE,
@@ -90,7 +94,7 @@ def run(settings: Settings) -> RunResult:
         (settings.output_dir / name).unlink(missing_ok=True)
 
     start = _take_fingerprints(settings)
-    consolidated = mapped = None
+    consolidated = mapped = statements = inputs = None
     with decimal.localcontext(rules.context()):
         try:
             _gate_inputs_present(settings, start, log)
@@ -100,7 +104,7 @@ def run(settings: Settings) -> RunResult:
             ledger = post_journals(inputs, books, mapped, settings, log)
             translated = translate(inputs, books, mapped, ledger, settings, log)
             consolidated = consolidate(inputs, books, mapped, ledger, translated, settings, log)
-            # Stage 7 (statements and control figures) is added in build step 6.
+            statements = build_statements(inputs, books, mapped.chart, ledger, translated, consolidated, settings, rules, log)
             _gate_inputs_unchanged(settings, start, log)
             status, stopped_at = COMPLETE, None
         except StopRun as stop:
@@ -111,7 +115,14 @@ def run(settings: Settings) -> RunResult:
     documents = {ISSUES_FILE: encode_json(_issues_document(status, stopped_at, log))}
     if status == COMPLETE:
         with decimal.localcontext(rules.context()):
+            entity_ids = [e.id for e in inputs.entities]
+            documents[CONSOLIDATED_TB_FILE] = consolidated_tb_csv(consolidated, statements, mapped.chart, entity_ids, rules)
+            documents[BALANCE_SHEET_FILE] = encode_json(statements.balance_sheet)
+            documents[PROFIT_AND_LOSS_FILE] = encode_json(statements.profit_and_loss)
+            documents[CHANGES_IN_EQUITY_FILE] = encode_json(statements.changes_in_equity)
             documents[ELIMINATIONS_FILE] = eliminations_csv(consolidated, mapped.chart, rules)
+            documents[settings.control_figures_file] = encode_json(statements.control_figures)
+            documents[LINEAGE_FILE] = encode_json(lineage_document(consolidated, statements, rules))
     for name, data in documents.items():
         path = settings.output_dir / name
         write_bytes(path, data)

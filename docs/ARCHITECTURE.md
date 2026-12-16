@@ -2,7 +2,7 @@
 
 Bundle ID NWG-D0BC · FY2024 · presentation currency GBP
 
-> **Status: draft.** Written at design time; updated through build step 5 of 8. Anything marked *(planned)* is designed but not built yet. This note goes when the build is complete.
+> **Status: draft.** Written at design time; updated through build step 6 of 8. Anything marked *(planned)* is designed but not built yet. This note goes when the build is complete.
 
 ## 1. The problem and five principles
 
@@ -46,8 +46,8 @@ The only path from an AI idea to a number runs through a human approval.
 | Command | Purpose | Needs AI |
 |---|---|---|
 | `python -m northwind run` | Consolidate and write all outputs (the one command in the README) | No |
-| `python -m northwind verify` *(planned)* | Re-run in a clean folder and compare with the committed fingerprints | No |
-| `python -m northwind explain <figure>` *(planned)* | Print a figure's lineage down to source rows | No |
+| `python -m northwind verify` | Re-run into an empty folder and compare every output, byte for byte, with the committed one, and each committed file with `run_manifest.json`; prints `MATCH` | No |
+| `python -m northwind explain <figure>` | Print a figure's lineage down to postings, rates, rules and source rows | No |
 | `python -m northwind investigate` *(planned)* | The agent works on open issues and writes `proposals.json`; `--replay` reuses saved runs | Live only |
 | `python -m northwind approve <id>` *(planned)* | Move a proposal into `decisions.json`, stamped with approver and date | No |
 
@@ -61,10 +61,10 @@ The only path from an AI idea to a number runs through a human approval.
 | 4 Journals | Checks all 20 manual journals: **posted**, **rejected** (never postable: unbalanced, outside FY2024, bad line) or **held** for a human (unplaceable account, before acquisition, instruction-like text, possible repeat) | Counts add up to 20; every entity still balances after posting |
 | 5 Translate | Policy rates: closing for balances, average for income and expense (FY for the US, H2 for India), historical for equity and for investments in subsidiaries; India's equity and its April–June income and expense at the acquisition-date spot rate; cross rates via USD; retranslation of foreign-currency items inside each entity | A missing rate gives `null` plus an issue, never an outside rate; each translation difference is worked out twice (line by line, and by formula) and the two must agree; each entity sums to zero in GBP |
 | 6 Consolidate | Intercompany elimination invoice by invoice (with in-transit items), investment elimination, goodwill, NCI, translation reserve split, opening reserve; subledger check | Intercompany nets to zero, or the remaining gap is explained by named causes (an unexplained part is `null`); each entry balances; intercompany, investment and pre-acquisition balances end at zero; opening equity equals last year's report; the group ledger balances |
-| 7 Statements | Balance sheet, P&L, changes in equity, control figures, and an explicit rounding-difference line | Balance sheet balances; profit equals the equity movement; NCI and reserve roll forward; re-add, completeness and no-orphan checks |
+| 7 Statements | Balance sheet, P&L, changes in equity, control figures, and an explicit rounding-difference line | Every chart account in the statements exactly once; every null traced to an issue; balance sheet balances; equity rolls forward from last year's report to the closing balance sheet, and profit agrees with the P&L; re-add, completeness and no-orphan checks |
 | 8 Write | Outputs in a fixed order, UTF-8, LF; manifest of fingerprints | Inputs unchanged since the start of the run |
 
-Built so far: stages 1 to 6 and stage 8 (unchanged-inputs gate, `issues.json`, `eliminations.csv`, `run_manifest.json`).
+Built so far: all eight stages.
 
 ## 4. When a check fails: STOP or RECORD
 
@@ -156,7 +156,7 @@ The outputs are a pure function of four inputs: the data files, `decisions/decis
 | Line endings | This repository has `core.autocrlf=true`. Git stores the CSV files with LF but gave this Windows copy CRLF, so the same values had different bytes on different machines. `.gitattributes` now gives every machine LF; fingerprints read CRLF as LF; outputs are always written as UTF-8 with LF |
 | Timestamps | None in any output file |
 
-Proof, not promise: a test runs the program twice into two empty folders with different Python hash seeds and compares every byte. `verify` *(planned)* compares a fresh run with the committed fingerprints and prints `MATCH`.
+Proof, not promise: a test runs the program twice into two empty folders with different Python hash seeds and compares every byte. `verify` compares a fresh run with the committed outputs and their fingerprints and prints `MATCH`, so an output edited by hand is caught.
 
 ## 8. Traceability: how an auditor follows a figure
 
@@ -179,13 +179,13 @@ Balance sheet: Cash (1100), US part = 3,890,662.41 GBP
     full precision 3,890,662.410215482841…, rounded only when reported
 ```
 
-Traces appear as source columns in `consolidated_tb.csv`, as the eliminated rows in `eliminations.csv`, as a link from each statement line to its consolidated TB lines, as file, line and amount in `issues.json`, and as the full tree in `lineage.json` and through `explain` *(planned)*.
+Traces appear as source columns in `consolidated_tb.csv`, as the eliminated rows in `eliminations.csv`, as a link from each statement line to its consolidated TB lines, as file, line and amount in `issues.json`, and as the full tree in `lineage.json` and through `explain`.
 
-Three code checks make the traces trustworthy *(planned)*:
+Three code checks make the traces trustworthy (gates in stage 7):
 
-1. **Re-add.** Every figure is recomputed from its source rows and rates alone, at full precision, and must match exactly.
-2. **Completeness.** Every source row ends up in an output, or in `issues.json` with a reason (for example India's April–June rows, or a rejected journal).
-3. **Nothing from nowhere.** Every output figure has at least one source row or approved decision in its tree. The first line of defence is already built: a posting without a source cannot be created.
+1. **Re-add** (`figures_recomputed`). Every foreign-currency amount must equal its local amount divided by its rate. Revenue, profit, total assets and total equity are added up again from the chart's account types, not from the statement layout. Goodwill is worked out again from its rupees at the closing rate, the non-controlling interest as 20% of India's closing net assets, and each intercompany difference as the sum of its causes.
+2. **Completeness** (`every_source_row_used`, `statement_layout_complete`). Every trial-balance, monthly, intercompany and journal row reaches a posting or an issue (for example India's April–June rows, or a rejected journal), and every chart account appears in the statements exactly once.
+3. **Nothing from nowhere** (`every_source_exists`, `every_null_explained`). Every source row a posting names is a real row of an input file, every figure has postings behind it, and every null traces back to an issue. A posting without a source cannot even be created.
 
 ## 9. Validation and self-correction
 
@@ -203,4 +203,6 @@ Before anything is written, every gate in section 3 must pass. A failed STOP gat
 
 **Built (step 5):** the consolidate stage and `eliminations.csv` (every entry, line by line, with the amount in its own currency, the GBP amount rounded and at full precision, the rate, the rule and the source rows). Intercompany invoices are matched one by one. INV-US-2291 is in the US books only and dated 31 December, so it is treated as in transit and recorded for the UK at the closing rate (8,108.54, marked `assumed`); an older unmatched invoice would be an unexplained difference and `null`. Balances are then cleared exactly; income and expense leave an exchange difference of 1,966.21, which goes to 7300 (policy 5). The intercompany difference is split into its causes: balances 20,066.42 = in transit 8,108.54 + the UK payable retranslated 11,957.88; income and expense 10,074.75 = in transit 8,108.54 + exchange difference 1,966.21. The UK's 30 September booking rate (1.3370, outside every GBP/USD rate in the file) is flagged and kept as booked. India is eliminated at the 1 July rate: goodwill INR 147,600,000 (690m less 80% of 678m), retranslated at the closing rate to 1,375,815.07 (the loss of 23,944.83 goes to the reserve, all of it the owners'); the non-controlling interest starts at 20% of net assets and takes 20% of India's profit since acquisition (60,858.06) and of its translation difference (21,708.82, emailed question 1, `assumed`, can be switched off). The UK investment is removed against UK share capital. Last year's translation reserve (412,350) is moved out of retained earnings, and opening equity then matches `prior_year_group.csv` on every account. The UK's trade debtors and creditors are each 45,000 above their subledger totals; the files do not say which is right, so the statements use the trial balance and both gaps are flagged. All figures match a separate hand calculation.
 
-**Planned, in order:** statements with all gates plus `explain` and `verify`; then the agent layer (`investigate`, `approve`, replay).
+**Built (step 6):** the statements stage, the remaining outputs (`consolidated_tb.csv`, the three statements, `control_figures_hh.json`, `lineage.json`) and the `explain` and `verify` commands. Each figure is a sum of postings, rounded once; each total shows a `rounding_difference` (the liabilities lines, rounded one by one, come to 0.01 more than their rounded total). The statement layout is in settings, and the run stops if an account is left out. A figure that needs the SGD bank account's closing value is null, with its reason: cash, the 7300 line, profit, retained earnings and the totals that contain them (five control figures). Every other figure is complete, and a separate hand calculation from the raw files agrees with it: revenue 28,301,607.81, total liabilities 10,167,437.86, and, without the SGD account, cash 7,787,215.90, assets 28,552,262.95 and profit 2,832,780.95. Given a GBP/SGD closing rate (tried with 1.7000), every null fills in and the balance sheet balances exactly.
+
+**Planned, in order:** the agent layer (`investigate`, `approve`, replay); then the documents.

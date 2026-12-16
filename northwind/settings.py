@@ -27,6 +27,14 @@ _KEYWORD = re.compile(r"[a-z]+( [a-z]+)*")
 
 GROUP_TYPES = ("Asset", "Liability", "Equity", "Revenue", "Expense")
 
+# Statement sections the code knows how to present.
+BALANCE_SHEET_SECTIONS = (
+    "non_current_assets", "current_assets", "current_liabilities", "non_current_liabilities", "liabilities",
+    "equity", "non_controlling_interest",
+)
+# The profit and loss sections, in this order; subtotals fall after some of them.
+PROFIT_AND_LOSS_SECTIONS = ("revenue", "cost_of_sales", "operating_expenses", "finance_costs", "foreign_exchange", "income_tax")
+
 # The group accounts later stages post to, and the type each must have.
 ACCOUNT_ROLES = {
     "share_capital": "Equity",
@@ -96,6 +104,8 @@ class Settings:
     subledger_file: str
     in_transit_days: int
     subledger_accounts: tuple[tuple[str, str], ...]  # (ledger name in the file, group account)
+    balance_sheet_layout: tuple[tuple[str, tuple[str, ...]], ...]  # (section, group accounts in order)
+    profit_and_loss_layout: tuple[tuple[str, tuple[str, ...]], ...]
 
     def account(self, role: str) -> str:
         return dict(self.accounts)[role]
@@ -197,6 +207,15 @@ def load_settings(
         if not isinstance(code, str) or not code:
             raise SettingsError(f"[consolidation.subledger_accounts] {ledger!r} must name a group account")
         subledger_accounts.append((ledger, code))
+    statements = _table(raw, "statements")
+    balance_sheet_layout = _layout(statements, "balance_sheet", BALANCE_SHEET_SECTIONS)
+    sections = [name for name, _ in balance_sheet_layout]
+    for needed in ("equity", "non_controlling_interest"):
+        if needed not in sections:
+            raise SettingsError(f"[statements.balance_sheet] needs a {needed} section")
+    profit_and_loss_layout = _layout(statements, "profit_and_loss", PROFIT_AND_LOSS_SECTIONS)
+    if tuple(name for name, _ in profit_and_loss_layout) != PROFIT_AND_LOSS_SECTIONS:
+        raise SettingsError(f"[statements.profit_and_loss] must have exactly these sections, in this order: {', '.join(PROFIT_AND_LOSS_SECTIONS)}")
     known_assumptions = {"investment_without_rate_equals_share_capital", "nci_shares_translation_difference"}
     if set(assumptions) != known_assumptions:
         raise SettingsError(f"[assumptions] must set exactly {', '.join(sorted(known_assumptions))}")
@@ -232,7 +251,21 @@ def load_settings(
         subledger_file=subledger_file,
         in_transit_days=in_transit_days,
         subledger_accounts=tuple(subledger_accounts),
+        balance_sheet_layout=balance_sheet_layout,
+        profit_and_loss_layout=profit_and_loss_layout,
     )
+
+
+def _layout(statements: dict, name: str, known: tuple[str, ...]) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    table = _value(statements, name, dict, "statements")
+    layout = []
+    for section, codes in table.items():
+        if section not in known:
+            raise SettingsError(f"[statements.{name}] {section!r} is not a known section ({', '.join(known)})")
+        if not isinstance(codes, list) or not codes or not all(isinstance(code, str) and code for code in codes):
+            raise SettingsError(f"[statements.{name}] {section} must be a list of group account codes")
+        layout.append((section, tuple(codes)))
+    return tuple(layout)
 
 
 def _table(raw: dict, name: str) -> dict:

@@ -163,3 +163,23 @@ in_transit_days = 31
 [consolidation.subledger_accounts]
 "Accounts receivable (trade)" = "1200"
 "Accounts payable (trade)" = "2100"
+
+# Where each group account appears in the statements. Every account in the
+# group chart must appear exactly once, in a section of its own statement;
+# otherwise the run stops, so no balance can be left out of the statements.
+# Accounts are shown in the order given. The balance sheet shows liabilities
+# as one section: the files do not say when the borrowings fall due.
+[statements.balance_sheet]
+non_current_assets = ["1500", "1510", "1600", "1610", "1700"]
+current_assets = ["1300", "1200", "1250", "1400", "1100"]
+liabilities = ["2100", "2150", "2200", "2300", "2400", "2500"]
+equity = ["3100", "3200", "3300"]
+non_controlling_interest = ["3400"]
+
+[statements.profit_and_loss]
+revenue = ["4100", "4200"]
+cost_of_sales = ["5100"]
+operating_expenses = ["6100", "6200", "6300", "6400", "6500"]
+finance_costs = ["7100"]
+foreign_exchange = ["7300"]
+income_tax = ["8100"]

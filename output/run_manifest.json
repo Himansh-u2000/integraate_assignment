@@ -20,8 +20,8 @@
       "tb_us.csv": "b885f686b884fc16d187ad3440b3fbb4e7a32960c944f769895d2f75379974d4"
     },
     "decisions_file": "5cb0ed1eef52326df32148aa18aa29f01b3421bc94dd0597c2f3beca2a53b99f",
-    "settings_file": "5184f08c188ced2db0e74e5fa6aa3698ac5e6ea8faaf29e5300edf80ae528fad",
-    "code": "7b1c1470f6a4b0c6b0571ed3a39bf73ec033b250d2a2b9dd912aeeea6a741d43"
+    "settings_file": "6ba71ece02704c73ea57a1e123099a26fd23de3848ff73700c0b7055e9e22226",
+    "code": "95c4824a365d63e4fcc78064acd9aff326cc5ac9a26a9dac7071ab5eff1d66ab"
   },
   "gates": [
     {
@@ -193,6 +193,48 @@
       "detail": "145 postings add up to zero (2 null revaluation postings left out: they offset each other)"
     },
     {
+      "stage": "7 statements",
+      "gate": "statement_layout_complete",
+      "result": "PASS",
+      "detail": "all 31 group accounts appear exactly once in the statements"
+    },
+    {
+      "stage": "7 statements",
+      "gate": "every_null_explained",
+      "result": "PASS",
+      "detail": "2 null posting(s), each named in an issue or made from a null posting that is"
+    },
+    {
+      "stage": "7 statements",
+      "gate": "balance_sheet_balances",
+      "result": "PASS",
+      "detail": "totals are null (2 null postings), but they offset each other, and every known amount balances: assets = liabilities + equity without them"
+    },
+    {
+      "stage": "7 statements",
+      "gate": "equity_rolls_forward",
+      "result": "PASS",
+      "detail": "opening equals prior_year_group.csv (share_capital, retained_earnings, translation_reserve, non_controlling_interest); profit, other comprehensive income and the acquisition carry it to the closing balance sheet; profit agrees with the profit and loss"
+    },
+    {
+      "stage": "7 statements",
+      "gate": "figures_recomputed",
+      "result": "PASS",
+      "detail": "87 foreign-currency amounts equal their local amount divided by their rate; recomputed and equal: revenue, goodwill, non-controlling interest, intercompany balances, intercompany income and expense; null both ways: profit, total assets, total equity"
+    },
+    {
+      "stage": "7 statements",
+      "gate": "every_source_row_used",
+      "result": "PASS",
+      "detail": "169 trial-balance, monthly, intercompany and journal rows each reach a posting or an issue"
+    },
+    {
+      "stage": "7 statements",
+      "gate": "every_source_exists",
+      "result": "PASS",
+      "detail": "194 source rows named by postings, each a real row of an input file; every figure has postings behind it"
+    },
+    {
       "stage": "8 write",
       "gate": "inputs_unchanged",
       "result": "PASS",
@@ -200,8 +242,14 @@
     }
   ],
   "outputs": {
-    "eliminations.csv": "acf7796bba853910f84126fef999193074292462101367c20d4090c096e913e3",
-    "issues.json": "5168d2a7e41e8c8ae2e5c8a6a64fa3ad5b3bf1d14fa2dd471d09da66b7e30578"
+    "balance_sheet.json": "627483a8bbdefb60bf84eab687232f4128d01443a95116383ab5148a669319b4",
+    "changes_in_equity.json": "d175c6dcf538a91fab1f5173111f5f4f7fd836bcdecb03c69a5897c312c6642c",
+    "consolidated_tb.csv": "90557e7cac959e3fccc1e0a0981b53cf92065aae275d237ebacde6b553416b5d",
+    "control_figures_hh.json": "51729a9779aee5fb71bd0e8d4d1d1fc7ed8f59e11d2c567d12ba40edf847c211",
+    "eliminations.csv": "5f825552c72bc86ded94753dd68bef221748426679d904a85611a4934196b84b",
+    "issues.json": "dc6b525af6f1d0824f330d7fa4e55ad0917af48ffdca9f987fcac748603bf539",
+    "lineage.json": "a83bb97b14701f866e9ae624d747f27c42eab6b3e7778e54564ca5f1a6308dbf",
+    "profit_and_loss.json": "f6fd4a2d55eba1522d79414da3bf6c5b15e4b27ac8190913d5e9d4edad69e5d5"
   },
   "note": "Fingerprints are SHA-256 of each file, with CRLF line endings read as LF, so they are the same on every operating system."
 }
