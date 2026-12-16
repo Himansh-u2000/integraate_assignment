@@ -20,8 +20,8 @@
       "tb_us.csv": "b885f686b884fc16d187ad3440b3fbb4e7a32960c944f769895d2f75379974d4"
     },
     "decisions_file": "5cb0ed1eef52326df32148aa18aa29f01b3421bc94dd0597c2f3beca2a53b99f",
-    "settings_file": "0cb6eda16958d2fc53f387f6b066a151dbd877019d75d53fa4ff074f3bf5b347",
-    "code": "9f2cf69d1068eab0250f9421af392d8e9d08c1d3b03949c3035c32df54c7a67e"
+    "settings_file": "5184f08c188ced2db0e74e5fa6aa3698ac5e6ea8faaf29e5300edf80ae528fad",
+    "code": "7b1c1470f6a4b0c6b0571ed3a39bf73ec033b250d2a2b9dd912aeeea6a741d43"
   },
   "gates": [
     {
@@ -34,7 +34,7 @@
       "stage": "1 load",
       "gate": "inputs_readable",
       "result": "PASS",
-      "detail": "3 entities, 68 trial-balance rows, 72 monthly rows, 31 group accounts, 43 map rows, 20 journals, 0 decisions, 12 exchange rates, 4 prior-year rows and the acquisition note read"
+      "detail": "3 entities, 68 trial-balance rows, 72 monthly rows, 31 group accounts, 43 map rows, 20 journals, 0 decisions, 12 exchange rates, 4 prior-year rows, 9 intercompany invoices, 6 subledger totals and the acquisition note read"
     },
     {
       "stage": "2 normalise",
@@ -139,6 +139,60 @@
       "detail": "US, UK, IN sum to zero in GBP (2 null revaluation postings left out: they come in pairs that offset each other)"
     },
     {
+      "stage": "6 consolidate",
+      "gate": "intercompany_read",
+      "result": "PASS",
+      "detail": "9 invoices read"
+    },
+    {
+      "stage": "6 consolidate",
+      "gate": "intercompany_reconciled",
+      "result": "PASS",
+      "detail": "US/UK: 4 invoices matched, 1 in transit (INV-US-2291), balances and income/expense eliminated"
+    },
+    {
+      "stage": "6 consolidate",
+      "gate": "investments_eliminated",
+      "result": "PASS",
+      "detail": "IN: net assets 678,000,000.00 INR removed against cost 6,543,593.06; goodwill 147,600,000.00 INR, NCI 135,600,000.00 INR; UK: investment 1,000,000.00 against share capital, no goodwill"
+    },
+    {
+      "stage": "6 consolidate",
+      "gate": "goodwill_and_nci",
+      "result": "PASS",
+      "detail": "goodwill IN 1,375,815.07 at closing; NCI IN: profit share 60,858.06, translation share 21,708.82"
+    },
+    {
+      "stage": "6 consolidate",
+      "gate": "opening_equity_matches_prior_year",
+      "result": "PASS",
+      "detail": "matches prior_year_group.csv: 3100 1,250,000.00, 3200 12,604,747.93, 3300 412,350.00, 3400 0.00"
+    },
+    {
+      "stage": "6 consolidate",
+      "gate": "subledgers_checked",
+      "result": "PASS",
+      "detail": "6 subledger totals: 4 agree with the trial balance, 2 differ (flagged)"
+    },
+    {
+      "stage": "6 consolidate",
+      "gate": "entries_balance",
+      "result": "PASS",
+      "detail": "9 entries, each adds up to zero"
+    },
+    {
+      "stage": "6 consolidate",
+      "gate": "eliminated_accounts_empty",
+      "result": "PASS",
+      "detail": "10 intercompany, investment and pre-acquisition balances are zero"
+    },
+    {
+      "stage": "6 consolidate",
+      "gate": "group_balances",
+      "result": "PASS",
+      "detail": "145 postings add up to zero (2 null revaluation postings left out: they offset each other)"
+    },
+    {
       "stage": "8 write",
       "gate": "inputs_unchanged",
       "result": "PASS",
@@ -146,7 +200,8 @@
     }
   ],
   "outputs": {
-    "issues.json": "6cb9bcff5fe52ab83cdf19621e33ec4a7988a025d502a1fb225ec561892e7f01"
+    "eliminations.csv": "acf7796bba853910f84126fef999193074292462101367c20d4090c096e913e3",
+    "issues.json": "5168d2a7e41e8c8ae2e5c8a6a64fa3ad5b3bf1d14fa2dd471d09da66b7e30578"
   },
   "note": "Fingerprints are SHA-256 of each file, with CRLF line endings read as LF, so they are the same on every operating system."
 }

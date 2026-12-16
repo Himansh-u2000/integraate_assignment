@@ -35,6 +35,10 @@ ACCOUNT_ROLES = {
     "non_controlling_interest": "Equity",
     "goodwill": "Asset",
     "fx_differences": "Expense",
+    "intercompany_receivable": "Asset",
+    "intercompany_payable": "Liability",
+    "intercompany_income": "Revenue",
+    "intercompany_expense": "Expense",
 }
 
 
@@ -88,6 +92,10 @@ class Settings:
     investments: tuple[tuple[str, str], ...]  # (subsidiary id, group account in the parent's books)
     investment_without_rate_equals_share_capital: bool
     nci_shares_translation_difference: bool
+    intercompany_file: str
+    subledger_file: str
+    in_transit_days: int
+    subledger_accounts: tuple[tuple[str, str], ...]  # (ledger name in the file, group account)
 
     def account(self, role: str) -> str:
         return dict(self.accounts)[role]
@@ -119,6 +127,7 @@ def load_settings(
     translation = _table(raw, "translation")
     investments = _table(raw, "investments")
     assumptions = _table(raw, "assumptions")
+    consolidation = _table(raw, "consolidation")
 
     fy_start = _date(period, "fy_start")
     fy_end = _date(period, "fy_end")
@@ -177,6 +186,17 @@ def load_settings(
         investment_accounts.append((entity, code))
     if len({code for _, code in investment_accounts}) != len(investment_accounts):
         raise SettingsError("[investments] each subsidiary needs its own account")
+    intercompany_file = listed("consolidation", "intercompany_file", _value(consolidation, "intercompany_file", str, "consolidation"))
+    subledger_file = listed("consolidation", "subledger_file", _value(consolidation, "subledger_file", str, "consolidation"))
+    in_transit_days = consolidation.get("in_transit_days")
+    if isinstance(in_transit_days, bool) or not isinstance(in_transit_days, int) or not 0 <= in_transit_days <= 366:
+        raise SettingsError("[consolidation] in_transit_days must be a whole number of days from 0 to 366")
+    subledger_table = _value(consolidation, "subledger_accounts", dict, "consolidation")
+    subledger_accounts = []
+    for ledger, code in sorted(subledger_table.items()):
+        if not isinstance(code, str) or not code:
+            raise SettingsError(f"[consolidation.subledger_accounts] {ledger!r} must name a group account")
+        subledger_accounts.append((ledger, code))
     known_assumptions = {"investment_without_rate_equals_share_capital", "nci_shares_translation_difference"}
     if set(assumptions) != known_assumptions:
         raise SettingsError(f"[assumptions] must set exactly {', '.join(sorted(known_assumptions))}")
@@ -208,6 +228,10 @@ def load_settings(
         investments=tuple(investment_accounts),
         investment_without_rate_equals_share_capital=_switch(assumptions, "investment_without_rate_equals_share_capital", "assumptions"),
         nci_shares_translation_difference=_switch(assumptions, "nci_shares_translation_difference", "assumptions"),
+        intercompany_file=intercompany_file,
+        subledger_file=subledger_file,
+        in_transit_days=in_transit_days,
+        subledger_accounts=tuple(subledger_accounts),
     )
 
 

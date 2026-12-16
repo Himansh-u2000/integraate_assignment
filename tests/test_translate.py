@@ -265,8 +265,9 @@ class TamperTest(unittest.TestCase):
         self.assertEqual(result.status, pipeline.COMPLETE)
         _, _, _, t = built
         by_id = {p.id: p for p in t.postings}
-        for line in ("tb_us.csv:L9", "tb_us.csv:L16", "tb_us.csv:L17"):
+        for line in ("tb_us.csv:L9", "tb_us.csv:L17"):
             self.assertIsNone(by_id[line].amount_gbp, line)
+        self.assertEqual(by_id["tb_us.csv:L16"].amount_gbp, D("-1250000.00"))  # share capital does not depend on it
         self.assertIsNone(t.differences["US"])
         self.assertIsNotNone(t.differences["IN"])  # India does not depend on it
         self.assertFalse(any(i["category"] == "historical_rate_missing" for i in issues))

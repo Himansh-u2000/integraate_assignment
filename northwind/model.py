@@ -143,7 +143,7 @@ class MappedLine:
 
 
 POSTING_KINDS = frozenset(
-    {"tb", "journal", "translation", "revaluation", "elimination", "goodwill", "nci", "rounding"}
+    {"tb", "journal", "translation", "revaluation", "in_transit", "elimination", "goodwill", "nci", "reclass", "rounding"}
 )
 
 

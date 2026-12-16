@@ -31,6 +31,11 @@ CHART_COLUMNS = ("account_code", "account_name", "account_type", "statement", "c
 MAP_COLUMNS = ("local_code", "local_name", "group_code")
 RATE_COLUMNS = ("base_currency", "quote_currency", "rate_type", "rate", "as_of", "convention")
 PRIOR_YEAR_COLUMNS = ("group_account", "account_name", "amount_gbp", "as_of", "note")
+INTERCOMPANY_COLUMNS = (
+    "reporting_entity", "counterparty", "doc_ref", "doc_date", "doc_currency",
+    "doc_amount", "booked_currency", "booked_amount", "description",
+)
+SUBLEDGER_COLUMNS = ("entity_id", "ledger", "currency", "control_total", "as_of")
 
 
 @dataclass(frozen=True)
@@ -45,6 +50,8 @@ class LoadedInputs:
     decisions: tuple[Decision, ...]
     rate_rows: tuple[SourceRow, ...]
     prior_year_rows: tuple[SourceRow, ...]
+    intercompany_rows: tuple[SourceRow, ...]
+    subledger_rows: tuple[SourceRow, ...]
 
 
 def load_inputs(settings: Settings, log: IssueLog) -> LoadedInputs:
@@ -89,6 +96,8 @@ def load_inputs(settings: Settings, log: IssueLog) -> LoadedInputs:
     decisions = read_decisions(settings.decisions_file, log)
     rate_rows = read_csv(settings.data_dir / settings.rates_file, RATE_COLUMNS, log)
     prior_year_rows = read_csv(settings.data_dir / settings.prior_year_file, PRIOR_YEAR_COLUMNS, log)
+    intercompany_rows = read_csv(settings.data_dir / settings.intercompany_file, INTERCOMPANY_COLUMNS, log)
+    subledger_rows = read_csv(settings.data_dir / settings.subledger_file, SUBLEDGER_COLUMNS, log)
 
     failed = log.stop_count() - stops_before
     tb_count = sum(len(rows) for rows in tb_rows.values())
@@ -101,14 +110,16 @@ def load_inputs(settings: Settings, log: IssueLog) -> LoadedInputs:
         detail=(
             f"{len(entities)} entities, {tb_count} trial-balance rows, {monthly_count} monthly rows, "
             f"{len(chart_rows)} group accounts, {map_count} map rows, {len(journals.journals) if journals else 0} journals, "
-            f"{len(decisions or ())} decisions, {len(rate_rows)} exchange rates, {len(prior_year_rows)} prior-year rows "
+            f"{len(decisions or ())} decisions, {len(rate_rows)} exchange rates, {len(prior_year_rows)} prior-year rows, "
+            f"{len(intercompany_rows)} intercompany invoices, {len(subledger_rows)} subledger totals "
             "and the acquisition note read"
             if failed == 0
             else f"{failed} problem(s) reading the inputs"
         ),
     )
     return LoadedInputs(
-        entities, tb_rows, monthly_rows, note, chart_rows, map_rows, journals, decisions or (), rate_rows, prior_year_rows
+        entities, tb_rows, monthly_rows, note, chart_rows, map_rows, journals, decisions or (), rate_rows, prior_year_rows,
+        intercompany_rows, subledger_rows,
     )
 
 

@@ -56,6 +56,10 @@ translation_reserve = "3300"  # [Equity]
 non_controlling_interest = "3400"  # [Equity]
 goodwill = "1700"             # [Asset]
 fx_differences = "7300"       # [Expense]
+intercompany_receivable = "1250"  # [Asset]
+intercompany_payable = "2150"     # [Liability]
+intercompany_income = "4200"      # [Revenue]
+intercompany_expense = "6300"     # [Expense]
 
 [mapping]
 chart_file = "group_coa.csv"
@@ -146,3 +150,16 @@ investment_without_rate_equals_share_capital = true
 # Question 1: the non-controlling interest takes its ownership share (20%) of
 # India's translation differences.
 nci_shares_translation_difference = true
+
+[consolidation]
+intercompany_file = "intercompany.csv"
+subledger_file = "subledger_controls.csv"
+# An invoice the seller booked but the buyer had not is treated as in transit
+# at the year end (group_policies.md 5) only if it is dated at most this many
+# days before the year end. An older one is not "in transit": it is an
+# unexplained difference, and the figures that need it become null.
+in_transit_days = 31
+# Which group account each subledger in subledger_controls.csv controls.
+[consolidation.subledger_accounts]
+"Accounts receivable (trade)" = "1200"
+"Accounts payable (trade)" = "2100"

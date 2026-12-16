@@ -1,12 +1,13 @@
 """One run: inputs in, outputs out. Deterministic, offline, no AI.
 
-Build status (step 4 of 8): stage 1 checks that every input exists, takes its
+Build status (step 5 of 8): stage 1 checks that every input exists, takes its
 fingerprint and reads it; stage 2 turns the three trial balances into one shape
 and checks them; stage 3 gives every line a group account; stage 4 checks the
 manual journals and posts the valid ones; stage 5 translates every line into
-GBP; stage 8 checks that no input changed during the run and writes
-issues.json and run_manifest.json. Stages 6 and 7 arrive in build steps 5
-and 6.
+GBP; stage 6 consolidates (intercompany, investments, goodwill, NCI, opening
+equity) and checks the subledgers; stage 8 checks that no input changed during
+the run and writes issues.json, eliminations.csv and run_manifest.json.
+Stage 7 arrives in build step 6.
 Statements will be written only when every STOP gate passes.
 """
 
@@ -16,6 +17,7 @@ import decimal
 from dataclasses import dataclass
 from pathlib import Path
 
+from .consolidate import consolidate
 from .fingerprint import code_fingerprint, fingerprint_bytes, text_fingerprint
 from .gates import GateResult, IssueLog, StopRun
 from .journals import post_journals
@@ -24,6 +26,7 @@ from .model import Issue
 from .mapping import map_accounts
 from .money import MoneyRules
 from .normalise import normalise
+from .outputs import ELIMINATIONS_FILE, eliminations_csv
 from .settings import Settings
 from .translate import translate
 from .write import encode_json, write_bytes
@@ -87,6 +90,7 @@ def run(settings: Settings) -> RunResult:
         (settings.output_dir / name).unlink(missing_ok=True)
 
     start = _take_fingerprints(settings)
+    consolidated = mapped = None
     with decimal.localcontext(rules.context()):
         try:
             _gate_inputs_present(settings, start, log)
@@ -94,8 +98,9 @@ def run(settings: Settings) -> RunResult:
             books = normalise(inputs, settings, log)
             mapped = map_accounts(inputs, books, settings, log)
             ledger = post_journals(inputs, books, mapped, settings, log)
-            translated = translate(inputs, books, mapped, ledger, settings, log)  # noqa: F841 - used from build step 5
-            # Stages 6-7 (consolidate, statements) are added in build steps 5 and 6.
+            translated = translate(inputs, books, mapped, ledger, settings, log)
+            consolidated = consolidate(inputs, books, mapped, ledger, translated, settings, log)
+            # Stage 7 (statements and control figures) is added in build step 6.
             _gate_inputs_unchanged(settings, start, log)
             status, stopped_at = COMPLETE, None
         except StopRun as stop:
@@ -104,6 +109,9 @@ def run(settings: Settings) -> RunResult:
     written: list[Path] = []
     output_fingerprints: dict[str, str] = {}
     documents = {ISSUES_FILE: encode_json(_issues_document(status, stopped_at, log))}
+    if status == COMPLETE:
+        with decimal.localcontext(rules.context()):
+            documents[ELIMINATIONS_FILE] = eliminations_csv(consolidated, mapped.chart, rules)
     for name, data in documents.items():
         path = settings.output_dir / name
         write_bytes(path, data)

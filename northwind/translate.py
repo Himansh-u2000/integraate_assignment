@@ -318,9 +318,17 @@ class _Translator:
                 reason = "prior_year_group.csv has no share capital row"
             else:
                 reason = "an investment held at the start has no GBP cost"
-            for p in (capital, other):
-                self._null_id(p.id, reason)
-            return postings
+            if prior_capital is None:
+                for p in (capital, other):
+                    self._null_id(p.id, reason)
+                return postings
+            # Share capital is known from last year's report whatever else is
+            # missing; only the rest of the parent's equity depends on the gap.
+            self._null_id(other.id, reason)
+            known = _replace(capital, -prior_capital.amount, None,
+                             f"historical: share capital as in {prior_capital.ref} (policy 2: equity at historical rates)",
+                             str(prior_capital.ref))
+            return [known if p.id == capital.id else p for p in postings]
         held_gbp = sum((p.amount_gbp for p in held_at_start), ZERO)
         carrying = (equity_local - held_local) / opening.value + held_gbp
         capital_gbp = prior_capital.amount

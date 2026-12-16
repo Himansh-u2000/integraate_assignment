@@ -1,7 +1,7 @@
 {
   "run_status": "COMPLETE",
   "stopped_at": null,
-  "issue_count": 10,
+  "issue_count": 15,
   "issues": [
     {
       "id": "ISS-001",
@@ -155,6 +155,82 @@
         "tb_uk.csv:L3",
         "tb_uk.csv:L3/revalue",
         "tb_uk.csv:L3/revalue-fx"
+      ]
+    },
+    {
+      "id": "ISS-011",
+      "severity": "RECORD",
+      "stage": "6 consolidate",
+      "category": "unusual_booking_rate",
+      "file": "intercompany.csv",
+      "line": 9,
+      "amount": 117771.13,
+      "currency": "GBP",
+      "action": "flagged",
+      "message": "intercompany.csv:L9: UK booked INV-US-2257 (157,460.00 USD, dated 2024-09-30) at 117,771.13 GBP, an implied rate of 1.3370 USD per GBP. Every GBP/USD rate in fx_rates.csv lies between 1.2530 and 1.2840, and the file has no rate for 2024-09-30, so the booking cannot be checked. It is kept as booked. Its effect is inside the exchange difference left when intercompany income and expense are eliminated (posted to 7300, policy 5).",
+      "refs": []
+    },
+    {
+      "id": "ISS-012",
+      "severity": "RECORD",
+      "stage": "6 consolidate",
+      "category": "intercompany_in_transit",
+      "file": "intercompany.csv",
+      "line": 6,
+      "amount": 10160.00,
+      "currency": "USD",
+      "action": "assumed",
+      "message": "INV-US-2291 (intercompany.csv:L6): US booked 10,160.00 USD on 2024-12-31; UK has no record of it. Dated on the year end itself (at most 31 days allowed), it is treated as in transit (policy 5) and recorded for UK at the closing rate 1.2530: 8,108.54 GBP, Dr 6300 / Cr 2150. Assumed: the invoice is late, not disputed. This explains why the two books disagree by 10,160.00 USD.",
+      "refs": [
+        "intransit/INV-US-2291/1",
+        "intransit/INV-US-2291/2"
+      ]
+    },
+    {
+      "id": "ISS-013",
+      "severity": "RECORD",
+      "stage": "6 consolidate",
+      "category": "nci_share_of_translation",
+      "file": "entities.csv",
+      "line": 4,
+      "amount": 21708.82496888923413115880215358312,
+      "currency": "GBP",
+      "action": "assumed",
+      "message": "As agreed (emailed question 1), the non-controlling interest takes 20% of IN's translation difference: 21,708.82 GBP of a 108,544.12 GBP loss (A-NCI-TD-IN). To turn this off, set nci_shares_translation_difference = false in settings; the figures that depend on it then become null.",
+      "refs": [
+        "translation/IN",
+        "nci/IN/translation/1",
+        "nci/IN/translation/2"
+      ]
+    },
+    {
+      "id": "ISS-014",
+      "severity": "RECORD",
+      "stage": "6 consolidate",
+      "category": "subledger_difference",
+      "file": "subledger_controls.csv",
+      "line": 4,
+      "amount": 45000.00,
+      "currency": "GBP",
+      "action": "flagged",
+      "message": "UK Accounts receivable (trade): the trial balance shows 1,985,000.00 GBP (tb_uk.csv:L4) but the subledger total is 1,940,000.00 (subledger_controls.csv:L4), 45,000.00 more. The files do not show which is right, so the statements use the trial balance, the book of record, and the gap is flagged for the finance team. The Accounts payable (trade) gap is the same size, which suggests one item booked into both control accounts; if so, net assets are not affected. Manual journals also post to this account (JE-011 -9,400.00); the comparison uses the trial balance as exported, before manual journals.",
+      "refs": [
+        "tb_uk.csv:L4"
+      ]
+    },
+    {
+      "id": "ISS-015",
+      "severity": "RECORD",
+      "stage": "6 consolidate",
+      "category": "subledger_difference",
+      "file": "subledger_controls.csv",
+      "line": 5,
+      "amount": 45000.00,
+      "currency": "GBP",
+      "action": "flagged",
+      "message": "UK Accounts payable (trade): the trial balance shows 1,210,000.00 GBP (tb_uk.csv:L9) but the subledger total is 1,165,000.00 (subledger_controls.csv:L5), 45,000.00 more. The files do not show which is right, so the statements use the trial balance, the book of record, and the gap is flagged for the finance team. The Accounts receivable (trade) gap is the same size, which suggests one item booked into both control accounts; if so, net assets are not affected.",
+      "refs": [
+        "tb_uk.csv:L9"
       ]
     }
   ]
