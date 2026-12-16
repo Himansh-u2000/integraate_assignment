@@ -2,7 +2,7 @@
 
 Bundle ID NWG-D0BC · FY2024 · presentation currency GBP
 
-> **Status: draft.** Written at design time, during build step 1 of 8. Anything marked *(planned)* is designed but not built yet. This note goes when the build is complete.
+> **Status: draft.** Written at design time; updated through build step 2 of 8. Anything marked *(planned)* is designed but not built yet. This note goes when the build is complete.
 
 ## 1. The problem and five principles
 
@@ -56,7 +56,7 @@ The only path from an AI idea to a number runs through a human approval.
 | Stage | Does | Gate after it |
 |---|---|---|
 | 1 Load | Reads the files named in settings (never by scanning the folder), fingerprints them, makes frozen rows | Every file present and readable; columns as expected; every amount is plain digits |
-| 2 Normalise | One small reader per format (US debit/credit, UK signed balance, India Dr/Cr) gives one row shape: debit = plus, credit = minus. Keeps only India's July–December income and expense | Each trial balance balances; India's April–June profit equals the acquisition note; April–December equals the trial balance |
+| 2 Normalise | One small reader per ERP format (NetSuite debit/credit, Sage signed balance, Tally Dr/Cr), chosen by `entities.csv`, gives one row shape: debit = plus, credit = minus. Two rows with the same account stay two lines. India's income and expense are cut by month at 1 July: April–June is kept but marked pre-acquisition | Each trial balance balances; each India monthly ledger adds up to its trial-balance row; India's April–June profit equals the acquisition note; the note agrees with `entities.csv` and adds up; every source row is used |
 | 3 Map | Local accounts → group accounts, from the map files plus approved decisions | Unmapped codes; mappings whose meaning conflicts with the group account type |
 | 4 Journals | Checks all 20 manual journals: posted, rejected or held | Balanced; dated in FY2024; known entity and accounts; possible duplicates; instruction-like text; counts add up to 20 |
 | 5 Translate | Policy rates: closing for balances, average for income and expense (FY for the US, H2 for India), historical for equity; cross rates via USD; retranslation of foreign-currency items inside each entity | A missing rate gives `null` plus an issue, never an outside rate |
@@ -64,7 +64,7 @@ The only path from an AI idea to a number runs through a human approval.
 | 7 Statements | Balance sheet, P&L, changes in equity, control figures, and an explicit rounding-difference line | Balance sheet balances; profit equals the equity movement; NCI and reserve roll forward; re-add, completeness and no-orphan checks |
 | 8 Write | Outputs in a fixed order, UTF-8, LF; manifest of fingerprints | Inputs unchanged since the start of the run |
 
-Built so far: stage 1 (files present, fingerprints) and stage 8 (unchanged-inputs gate, `issues.json`, `run_manifest.json`).
+Built so far: stage 1 (files present, fingerprints, rows read with line numbers), stage 2 (normalise, six gates) and stage 8 (unchanged-inputs gate, `issues.json`, `run_manifest.json`).
 
 ## 4. When a check fails: STOP or RECORD
 
@@ -195,4 +195,6 @@ Before anything is written, every gate in section 3 must pass. A failed STOP gat
 
 **Built (step 1):** settings, money rules, building blocks, fingerprints, deterministic writers, and the `run` command with the inputs-present and inputs-unchanged gates. Tests cover run-twice byte equality, STOP behaviour (no statements, stale files cleared, other files kept), no network access, untouched source files, and the money rules.
 
-**Planned, in order:** loaders and normalisation; mapping and journals; translation; consolidation; statements with all gates plus `explain` and `verify`; then the agent layer (`investigate`, `approve`, replay).
+**Built (step 2):** readers for the three ERP formats and the acquisition note, and the normalise stage. Every row keeps its file and line. Periods come from `entities.csv` (India's year ends 31 March, so its trial balance covers 1 April to 31 December). An acquisition date that is not the first of a month stops the run: the system never spreads a month by days. Tests cover the hand-checked figures and tampered copies of the data (an unbalanced trial balance, a bad amount, a monthly figure that disagrees, profit moved between months, a note that does not add up).
+
+**Planned, in order:** mapping and journals; translation; consolidation; statements with all gates plus `explain` and `verify`; then the agent layer (`investigate`, `approve`, replay).

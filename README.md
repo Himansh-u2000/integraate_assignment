@@ -4,7 +4,7 @@ Bundle ID: NWG-D0BC
 
 Consolidates Northwind Inc. (US, USD), Northwind UK Ltd (GBP, 100%) and Northwind India Pvt Ltd (INR, 80% from 1 July 2024) into GBP statements for the year ended 31 December 2024. Every figure is made by code and traces back to source rows.
 
-> **Build status: step 1 of 8 (skeleton).** The run checks and fingerprints every input and writes `issues.json` and `run_manifest.json`. The statements arrive in later steps. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> **Build status: step 2 of 8.** The run checks and fingerprints every input, reads the three trial balances into one shape (debit = plus, credit = minus), checks that each balances, and cuts India's income and expense at 1 July 2024. It writes `issues.json` and `run_manifest.json`. The statements arrive in later steps. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Requirements
 

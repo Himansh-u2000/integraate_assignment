@@ -1,7 +1,7 @@
 import unittest
 from decimal import Decimal, FloatOperation, localcontext
 
-from northwind.money import MoneyRules, parse_amount
+from northwind.money import MoneyRules, parse_amount, parse_grouped_amount
 from northwind.settings import load_settings
 
 RULES = MoneyRules.from_settings(load_settings())
@@ -23,6 +23,18 @@ class ParseAmountTest(unittest.TestCase):
     def test_refuses_floats(self):
         with self.assertRaises(TypeError):
             parse_amount(0.1)
+
+
+class ParseGroupedAmountTest(unittest.TestCase):
+    def test_reads_thousands_commas(self):
+        self.assertEqual(parse_grouped_amount("690,000,000"), Decimal("690000000"))
+        self.assertEqual(parse_grouped_amount("1,234.50"), Decimal("1234.50"))
+        self.assertEqual(parse_grouped_amount("678000000"), Decimal("678000000"))
+
+    def test_refuses_commas_in_the_wrong_places(self):
+        for text in ("69,00,00,000", "6900,000", "1,23", ",100", "100,", "1,,000"):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                parse_grouped_amount(text)
 
 
 class ReportRoundingTest(unittest.TestCase):

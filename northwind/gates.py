@@ -54,6 +54,10 @@ class IssueLog:
     def gates(self) -> tuple[GateResult, ...]:
         return tuple(self._gates)
 
+    def stop_count(self) -> int:
+        """How many STOP problems have been recorded so far."""
+        return sum(1 for issue in self._issues if issue.severity is Severity.STOP)
+
     def record(self, *, stage: str, category: str, message: str, action: Action, **details) -> Issue:
         """Note a problem inside one item. The run goes on."""
         return self._add(Severity.RECORD, stage, category, message, action, details)

@@ -6,6 +6,7 @@ Sign rule everywhere: debit = plus, credit = minus.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 from enum import StrEnum
 
@@ -60,6 +61,49 @@ class SourceRow:
             if key == name:
                 return value
         raise KeyError(f"{self.ref} has no column {name!r}")
+
+
+@dataclass(frozen=True)
+class TBLine:
+    """One amount from an entity's own books, in its functional currency.
+
+    amount: debit = plus, credit = minus.
+    period_start, period_end: for income and expense, the span the amount
+    covers; for balance-sheet items, the balance is at period_end.
+    source: the rows the amount was built from.
+    replaces: trial-balance rows this line stands in for. India's income and
+    expense rows are rebuilt from monthly figures, so they name the
+    trial-balance row they replace.
+    txn_currency, txn_amount: for an item held in a foreign currency inside the
+    entity's books (the UK's SGD bank account), that currency and amount.
+    pre_acquisition: True for income and expense from before the group owned
+    the entity. It belongs to the net assets bought, not to group profit.
+    """
+
+    entity: str
+    local_account: str
+    local_name: str
+    currency: str
+    amount: Decimal
+    period_start: date
+    period_end: date
+    source: tuple[SourceRef, ...]
+    replaces: tuple[SourceRef, ...] = ()
+    cost_centre: str | None = None
+    txn_currency: str | None = None
+    txn_amount: Decimal | None = None
+    pre_acquisition: bool = False
+
+    def __post_init__(self) -> None:
+        _require_decimal("amount", self.amount)
+        if self.txn_amount is not None:
+            _require_decimal("txn_amount", self.txn_amount)
+        if not isinstance(self.source, tuple) or not self.source:
+            raise ValueError(f"{self.entity} {self.local_account}: a line needs at least one source row")
+        if not all(isinstance(ref, SourceRef) for ref in self.source + self.replaces):
+            raise TypeError("source and replaces must hold SourceRef objects")
+        if self.period_end < self.period_start:
+            raise ValueError(f"{self.entity} {self.local_account}: period ends before it starts")
 
 
 POSTING_KINDS = frozenset(

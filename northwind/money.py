@@ -15,6 +15,8 @@ from decimal import Decimal
 
 # Plain ASCII digits only. \d would also accept digits from other scripts.
 _PLAIN_AMOUNT = re.compile(r"-?[0-9]+(\.[0-9]+)?")
+# Thousands commas exactly every three digits, as in 690,000,000.
+_GROUPED_AMOUNT = re.compile(r"-?[0-9]{1,3}(,[0-9]{3})+(\.[0-9]+)?")
 
 _MODES = {
     "ROUND_HALF_UP": decimal.ROUND_HALF_UP,
@@ -34,6 +36,21 @@ def parse_amount(text: str) -> Decimal:
     if not _PLAIN_AMOUNT.fullmatch(cleaned):
         raise ValueError(f"not a plain amount: {text!r}")
     return Decimal(cleaned)
+
+
+def parse_grouped_amount(text: str) -> Decimal:
+    """Read an amount that may use thousands commas, like '690,000,000'.
+
+    Commas must sit exactly every three digits. Indian-style grouping such as
+    '69,00,00,000' is refused rather than guessed at. Used only for prose inputs
+    such as the acquisition note; trial balances must use plain digits.
+    """
+    if not isinstance(text, str):
+        raise TypeError(f"amounts must be read from text, not {type(text).__name__}")
+    cleaned = text.strip()
+    if _GROUPED_AMOUNT.fullmatch(cleaned):
+        return Decimal(cleaned.replace(",", ""))
+    return parse_amount(cleaned)
 
 
 @dataclass(frozen=True)

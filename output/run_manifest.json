@@ -21,7 +21,7 @@
     },
     "decisions_file": "5cb0ed1eef52326df32148aa18aa29f01b3421bc94dd0597c2f3beca2a53b99f",
     "settings_file": "365c51b1f58d6740e8f722b728013ddb55814a85f938cd99e8e9615575433ffd",
-    "code": "f11dcf5bc3e61eaa7ca15030110cbc89f1002af8138eb9260453ece262d09b9b"
+    "code": "2b8b51d630d2290fea6d26eb7b031fd18477472cebd2991fe8d75f0bdd09a11e"
   },
   "gates": [
     {
@@ -31,6 +31,48 @@
       "detail": "15 of 15 data files found; decisions file found"
     },
     {
+      "stage": "1 load",
+      "gate": "inputs_readable",
+      "result": "PASS",
+      "detail": "3 entities, 68 trial-balance rows, 72 monthly rows and the acquisition note read"
+    },
+    {
+      "stage": "2 normalise",
+      "gate": "periods_known",
+      "result": "PASS",
+      "detail": "US books 2024-01-01..2024-12-31, group from 2024-01-01; UK books 2024-01-01..2024-12-31, group from 2024-01-01; IN books 2024-04-01..2024-12-31, group from 2024-07-01"
+    },
+    {
+      "stage": "2 normalise",
+      "gate": "values_readable",
+      "result": "PASS",
+      "detail": "68 trial-balance lines and 72 monthly amounts read"
+    },
+    {
+      "stage": "2 normalise",
+      "gate": "trial_balances_balance",
+      "result": "PASS",
+      "detail": "US Dr 43,534,373.43 = Cr 43,534,373.43 USD; UK Dr 15,688,717.72 = Cr 15,688,717.72 GBP; IN Dr 1,805,000,000.00 = Cr 1,805,000,000.00 INR"
+    },
+    {
+      "stage": "2 normalise",
+      "gate": "monthly_figures_agree",
+      "result": "PASS",
+      "detail": "IN: 8 ledgers x 9 months agree with tb_in.csv; profit before 2024-07-01 18,000,000.00, after 42,000,000.00 INR"
+    },
+    {
+      "stage": "2 normalise",
+      "gate": "acquisition_note_agrees",
+      "result": "PASS",
+      "detail": "IN: completion 2024-07-01, 80%, net assets 678,000,000 INR"
+    },
+    {
+      "stage": "2 normalise",
+      "gate": "every_row_used_once",
+      "result": "PASS",
+      "detail": "76 lines; every trial-balance and monthly row used, each entity sums to zero"
+    },
+    {
       "stage": "8 write",
       "gate": "inputs_unchanged",
       "result": "PASS",
@@ -38,7 +80,7 @@
     }
   ],
   "outputs": {
-    "issues.json": "52c531b69966de3024cca493f40656d21e62adfc3a6c90a91ab48af0bfad974a"
+    "issues.json": "35c99a89f08f42e5eba1996f0e5b1c26d72c53a987beab3d2a474bd43d8a297d"
   },
   "note": "Fingerprints are SHA-256 of each file, with CRLF line endings read as LF, so they are the same on every operating system."
 }
