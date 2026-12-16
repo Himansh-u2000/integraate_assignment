@@ -2,7 +2,7 @@
 
 Bundle ID NWG-D0BC · FY2024 · presentation currency GBP
 
-> **Status: draft.** Written at design time; updated through build step 2 of 8. Anything marked *(planned)* is designed but not built yet. This note goes when the build is complete.
+> **Status: draft.** Written at design time; updated through build step 3 of 8. Anything marked *(planned)* is designed but not built yet. This note goes when the build is complete.
 
 ## 1. The problem and five principles
 
@@ -57,14 +57,14 @@ The only path from an AI idea to a number runs through a human approval.
 |---|---|---|
 | 1 Load | Reads the files named in settings (never by scanning the folder), fingerprints them, makes frozen rows | Every file present and readable; columns as expected; every amount is plain digits |
 | 2 Normalise | One small reader per ERP format (NetSuite debit/credit, Sage signed balance, Tally Dr/Cr), chosen by `entities.csv`, gives one row shape: debit = plus, credit = minus. Two rows with the same account stay two lines. India's income and expense are cut by month at 1 July: April–June is kept but marked pre-acquisition | Each trial balance balances; each India monthly ledger adds up to its trial-balance row; India's April–June profit equals the acquisition note; the note agrees with `entities.csv` and adds up; every source row is used |
-| 3 Map | Local accounts → group accounts, from the map files plus approved decisions | Unmapped codes; mappings whose meaning conflicts with the group account type |
-| 4 Journals | Checks all 20 manual journals: posted, rejected or held | Balanced; dated in FY2024; known entity and accounts; possible duplicates; instruction-like text; counts add up to 20 |
+| 3 Map | Local accounts → group accounts. Priority: approved decision, then assumed fix, then map file, then (US) the group code itself. A keyword rule in settings checks what each mapping means, longest keyword first ("cost of sales" beats "sales") | Every line placed; no mapping breaks a keyword rule unless the chart shows the one right account (then "assumed", e.g. UK 2310 → 2300); India's month-cut lines are P&L and the rest balance sheet; India's share capital and opening reserves equal the acquisition note |
+| 4 Journals | Checks all 20 manual journals: **posted**, **rejected** (never postable: unbalanced, outside FY2024, bad line) or **held** for a human (unplaceable account, before acquisition, instruction-like text, possible repeat) | Counts add up to 20; every entity still balances after posting |
 | 5 Translate | Policy rates: closing for balances, average for income and expense (FY for the US, H2 for India), historical for equity; cross rates via USD; retranslation of foreign-currency items inside each entity | A missing rate gives `null` plus an issue, never an outside rate |
 | 6 Consolidate | Intercompany elimination invoice by invoice (with in-transit items), investment elimination, goodwill, NCI, translation reserve split | Intercompany nets to zero, or the remaining gap is explained by named causes |
 | 7 Statements | Balance sheet, P&L, changes in equity, control figures, and an explicit rounding-difference line | Balance sheet balances; profit equals the equity movement; NCI and reserve roll forward; re-add, completeness and no-orphan checks |
 | 8 Write | Outputs in a fixed order, UTF-8, LF; manifest of fingerprints | Inputs unchanged since the start of the run |
 
-Built so far: stage 1 (files present, fingerprints, rows read with line numbers), stage 2 (normalise, six gates) and stage 8 (unchanged-inputs gate, `issues.json`, `run_manifest.json`).
+Built so far: stages 1 to 4 and stage 8 (unchanged-inputs gate, `issues.json`, `run_manifest.json`).
 
 ## 4. When a check fails: STOP or RECORD
 
@@ -197,4 +197,6 @@ Before anything is written, every gate in section 3 must pass. A failed STOP gat
 
 **Built (step 2):** readers for the three ERP formats and the acquisition note, and the normalise stage. Every row keeps its file and line. Periods come from `entities.csv` (India's year ends 31 March, so its trial balance covers 1 April to 31 December). An acquisition date that is not the first of a month stops the run: the system never spreads a month by days. Tests cover the hand-checked figures and tampered copies of the data (an unbalanced trial balance, a bad amount, a monthly figure that disagrees, profit moved between months, a note that does not add up).
 
-**Planned, in order:** mapping and journals; translation; consolidation; statements with all gates plus `explain` and `verify`; then the agent layer (`investigate`, `approve`, replay).
+**Built (step 3):** the map and journals stages, and the `decisions.json` reader with three actions: `map_account`, `post_journal`, `hold_journal`. A post_journal decision can release only a possible repeat or an instruction-text hold; it can never post a rejected journal. A decision that changes nothing is flagged. Instruction-like text is found by fixed patterns in settings; `issues.json` names the pattern, never the text, so the text cannot reach an AI that reads the report later. JSON inputs refuse numbers (amounts must be text) and repeated keys. Result on the real data: 16 journals posted, JE-006 and JE-017 rejected, JE-016 held (account IN-GST-ITC), JE-019 held as an assumed repeat of JE-014.
+
+**Planned, in order:** translation; consolidation; statements with all gates plus `explain` and `verify`; then the agent layer (`investigate`, `approve`, replay).

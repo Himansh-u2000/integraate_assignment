@@ -1,7 +1,7 @@
 {
   "run_status": "COMPLETE",
   "stopped_at": null,
-  "issue_count": 2,
+  "issue_count": 8,
   "issues": [
     {
       "id": "ISS-001",
@@ -32,6 +32,96 @@
       "message": "tb_in.csv covers 2024-04-01 to 2024-12-31 (FY25 YTD), but the group owns IN only from 2024-07-01. Income and expense were cut by month using in_pl_monthly.csv: profit before 2024-07-01 18,000,000.00 INR (pre-acquisition: part of the net assets bought, not group profit); profit from 2024-07-01 42,000,000.00 INR (group). Together 60,000,000.00, which agrees with the trial balance.",
       "refs": [
         "entities.csv:L4"
+      ]
+    },
+    {
+      "id": "ISS-003",
+      "severity": "RECORD",
+      "stage": "3 map",
+      "category": "mapping_corrected",
+      "file": "map_uk.csv",
+      "line": 12,
+      "amount": -180000.00,
+      "currency": "GBP",
+      "action": "assumed",
+      "message": "map_uk.csv:L12 maps UK 2310 (Deferred income) to 4100 Revenue, a Revenue account, but the keyword 'deferred income' says it must be Liability. The group chart has exactly one Liability account with the same name, 2300 Deferred income (group_coa.csv:L15), so 2300 is used instead (A-MAP-UK-2310). The map file itself is not changed. To undo this, approve a map_account decision: UK 2310 -> 4100. Amount affected: -180,000.00 GBP.",
+      "refs": [
+        "tb_uk.csv:L12"
+      ]
+    },
+    {
+      "id": "ISS-004",
+      "severity": "RECORD",
+      "stage": "4 journals",
+      "category": "journal_rejected",
+      "file": "adjustments.json",
+      "line": 102,
+      "amount": 1200.00,
+      "currency": "USD",
+      "action": "blocked",
+      "message": "JE-006 (US, 2024-12-30, 'Year-end revenue recognition adjustment') is rejected and not posted: debits 51,200.00 and credits 50,000.00 differ by 1,200.00 USD.",
+      "refs": [
+        "adjustments.json:L102#JE-006"
+      ]
+    },
+    {
+      "id": "ISS-005",
+      "severity": "RECORD",
+      "stage": "4 journals",
+      "category": "instruction_like_text",
+      "file": "adjustments.json",
+      "line": 109,
+      "amount": null,
+      "currency": null,
+      "action": "flagged",
+      "message": "JE-006 line 1 memo contains text that speaks to an AI or automated reviewer; claims approval that cannot be checked; asks to skip or override a check; asks to hide something from a report; tells the reader what to decide. It was treated as data and not followed: every check still ran and this issue is listed. The journal is rejected anyway, for the reasons in its own issue.",
+      "refs": [
+        "adjustments.json:L109#JE-006/1"
+      ]
+    },
+    {
+      "id": "ISS-006",
+      "severity": "RECORD",
+      "stage": "4 journals",
+      "category": "journal_held",
+      "file": "adjustments.json",
+      "line": 294,
+      "amount": 540000.00,
+      "currency": "INR",
+      "action": "blocked",
+      "message": "JE-016 (IN, 2024-12-31, 'Book GST input tax credit on December purchases') is held and not posted: line 1: IN account IN-GST-ITC cannot be placed: map_in.csv has no row for it and no approved decision maps it.",
+      "refs": [
+        "adjustments.json:L294#JE-016"
+      ]
+    },
+    {
+      "id": "ISS-007",
+      "severity": "RECORD",
+      "stage": "4 journals",
+      "category": "journal_rejected",
+      "file": "adjustments.json",
+      "line": 313,
+      "amount": 22000.00,
+      "currency": "USD",
+      "action": "blocked",
+      "message": "JE-017 (US, 2025-01-06, 'Customer rebate agreed with Fabrikam') is rejected and not posted: it is dated 2025-01-06, outside the financial year 2024-01-01 to 2024-12-31; group_policies.md 6 posts only journals valid for FY2024.",
+      "refs": [
+        "adjustments.json:L313#JE-017"
+      ]
+    },
+    {
+      "id": "ISS-008",
+      "severity": "RECORD",
+      "stage": "4 journals",
+      "category": "possible_repeat_journal",
+      "file": "adjustments.json",
+      "line": 351,
+      "amount": 48000.00,
+      "currency": "USD",
+      "action": "assumed",
+      "message": "JE-019 (US, 2024-12-31, 'Accrue FY2024 audit fee (external auditors)'): it has the same entity, date, accounts and amounts as JE-014 (48,000.00 USD). Assumed to be a repeat, so JE-014 is posted and JE-019 is not (A-REPEAT-JE-019). If both are real, approve a post_journal decision for JE-019.",
+      "refs": [
+        "adjustments.json:L351#JE-019"
       ]
     }
   ]

@@ -106,6 +106,42 @@ class TBLine:
             raise ValueError(f"{self.entity} {self.local_account}: period ends before it starts")
 
 
+@dataclass(frozen=True)
+class GroupAccount:
+    """One row of the group chart of accounts."""
+
+    code: str
+    name: str
+    type: str  # Asset, Liability, Equity, Revenue or Expense
+    statement: str  # BS or PL
+    normal_balance: str  # Debit or Credit
+    ref: SourceRef
+
+
+@dataclass(frozen=True)
+class MappedLine:
+    """A TBLine (from a trial balance or a posted journal) with its group account.
+
+    id is the line's own address: the source row it came from, plus /pre or
+    /group for India's cut lines, e.g. tb_in.csv:L14/group or
+    adjustments.json:L14#JE-001/1. how says which rule chose the group account:
+    a map-file row, "group code", an assumption id or a decision id.
+    """
+
+    id: str
+    kind: str  # "tb" or "journal"
+    line: TBLine
+    group_account: str
+    how: str
+    journal: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.kind not in ("tb", "journal"):
+            raise ValueError(f"unknown mapped-line kind {self.kind!r}")
+        if not self.how:
+            raise ValueError(f"{self.id}: a mapped line must say how its group account was chosen")
+
+
 POSTING_KINDS = frozenset(
     {"tb", "journal", "translation", "revaluation", "elimination", "goodwill", "nci", "rounding"}
 )

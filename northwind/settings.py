@@ -22,10 +22,41 @@ ROUNDING_MODES = ("ROUND_HALF_UP", "ROUND_HALF_EVEN")
 
 _CONTROL_FIGURES_NAME = re.compile(r"control_figures_[a-z]+\.json")
 _CURRENCY = re.compile(r"[A-Z]{3}")
+_KEYWORD = re.compile(r"[a-z]+( [a-z]+)*")
+
+GROUP_TYPES = ("Asset", "Liability", "Equity", "Revenue", "Expense")
+
+# The group accounts later stages post to, and the type each must have.
+ACCOUNT_ROLES = {
+    "share_capital": "Equity",
+    "retained_earnings": "Equity",
+    "translation_reserve": "Equity",
+    "non_controlling_interest": "Equity",
+    "goodwill": "Asset",
+    "fx_differences": "Expense",
+}
 
 
 class SettingsError(Exception):
     """The settings file is missing or wrong, so the run cannot start."""
+
+
+@dataclass(frozen=True)
+class MeaningRule:
+    """A keyword in a local account name, and the group account types it allows."""
+
+    keyword: str
+    group_types: tuple[str, ...]
+    pattern: re.Pattern
+
+    def matches(self, name: str) -> bool:
+        return self.pattern.search(name) is not None
+
+
+@dataclass(frozen=True)
+class InstructionPattern:
+    name: str
+    pattern: re.Pattern
 
 
 @dataclass(frozen=True)
@@ -43,6 +74,16 @@ class Settings:
     report_rounding: str
     report_places: int
     control_figures_file: str
+    accounts: tuple[tuple[str, str], ...]  # (role, group account code)
+    chart_file: str
+    map_files: tuple[tuple[str, str], ...]  # (entity id, map file)
+    group_code_entities: tuple[str, ...]
+    meaning_rules: tuple[MeaningRule, ...]
+    journals_file: str
+    instruction_patterns: tuple[InstructionPattern, ...]
+
+    def account(self, role: str) -> str:
+        return dict(self.accounts)[role]
 
 
 def load_settings(
@@ -65,6 +106,9 @@ def load_settings(
     money = _table(raw, "money")
     report = _table(raw, "report")
     inputs = _table(raw, "inputs")
+    accounts = _table(raw, "accounts")
+    mapping = _table(raw, "mapping")
+    journals = _table(raw, "journals")
 
     fy_start = _date(period, "fy_start")
     fy_end = _date(period, "fy_end")
@@ -86,12 +130,34 @@ def load_settings(
     if not _CONTROL_FIGURES_NAME.fullmatch(control_figures_file):
         raise SettingsError("[report] control_figures_file must look like control_figures_ab.json")
 
+    input_files = _input_files(inputs)
+
+    def listed(section: str, key: str, name: str) -> str:
+        if name not in input_files:
+            raise SettingsError(f"[{section}] {key}: {name} is not in the [inputs] files list")
+        return name
+
+    chart_file = listed("mapping", "chart_file", _value(mapping, "chart_file", str, "mapping"))
+    map_table = _value(mapping, "map_files", dict, "mapping")
+    map_files = []
+    for entity, name in sorted(map_table.items()):
+        if not isinstance(name, str):
+            raise SettingsError(f"[mapping] map_files: the file for {entity} must be a file name")
+        map_files.append((entity, listed("mapping", "map_files", name)))
+    group_code_entities = _value(mapping, "group_code_entities", list, "mapping")
+    if not all(isinstance(e, str) and e for e in group_code_entities):
+        raise SettingsError("[mapping] group_code_entities must be a list of entity ids")
+    both = sorted(set(group_code_entities) & set(map_table))
+    if both:
+        raise SettingsError(f"[mapping] {', '.join(both)} cannot have a map file and also use group codes")
+    journals_file = listed("journals", "file", _value(journals, "file", str, "journals"))
+
     return Settings(
         settings_file=path,
         data_dir=_folder(data_dir) if data_dir is not None else _repo_path(paths, "data_dir"),
         output_dir=_folder(output_dir) if output_dir is not None else _repo_path(paths, "output_dir"),
         decisions_file=_repo_path(paths, "decisions_file"),
-        input_files=_input_files(inputs),
+        input_files=input_files,
         fy_start=fy_start,
         fy_end=fy_end,
         presentation_currency=currency,
@@ -100,6 +166,13 @@ def load_settings(
         report_rounding=_rounding(money, "report_rounding"),
         report_places=report_places,
         control_figures_file=control_figures_file,
+        accounts=_accounts(accounts),
+        chart_file=chart_file,
+        map_files=tuple(map_files),
+        group_code_entities=tuple(group_code_entities),
+        meaning_rules=_meaning_rules(mapping),
+        journals_file=journals_file,
+        instruction_patterns=_instruction_patterns(journals),
     )
 
 
@@ -140,6 +213,58 @@ def _repo_path(table: dict, key: str) -> Path:
 
 def _folder(path: Path) -> Path:
     return Path(path).resolve()
+
+
+def _accounts(table: dict) -> tuple[tuple[str, str], ...]:
+    missing = [role for role in ACCOUNT_ROLES if role not in table]
+    unknown = [role for role in table if role not in ACCOUNT_ROLES]
+    if missing or unknown:
+        raise SettingsError(f"[accounts] must name exactly {', '.join(ACCOUNT_ROLES)}")
+    codes = [_value(table, role, str, "accounts") for role in ACCOUNT_ROLES]
+    if len(set(codes)) != len(codes):
+        raise SettingsError("[accounts] each role needs its own group account")
+    return tuple(zip(ACCOUNT_ROLES, codes))
+
+
+def _meaning_rules(mapping: dict) -> tuple[MeaningRule, ...]:
+    tables = _value(mapping, "meaning_rules", list, "mapping")
+    rules: list[MeaningRule] = []
+    for table in tables:
+        if not isinstance(table, dict) or set(table) != {"keywords", "group_types"}:
+            raise SettingsError("[[mapping.meaning_rules]] each rule needs keywords and group_types, nothing else")
+        types = table["group_types"]
+        if not isinstance(types, list) or not types or not all(t in GROUP_TYPES for t in types):
+            raise SettingsError(f"[[mapping.meaning_rules]] group_types must be from {', '.join(GROUP_TYPES)}")
+        keywords = table["keywords"]
+        if not isinstance(keywords, list) or not keywords:
+            raise SettingsError("[[mapping.meaning_rules]] keywords must be a non-empty list")
+        for keyword in keywords:
+            if not isinstance(keyword, str) or not _KEYWORD.fullmatch(keyword):
+                raise SettingsError(f"[[mapping.meaning_rules]] keyword {keyword!r} must be lower-case words")
+            if any(rule.keyword == keyword for rule in rules):
+                raise SettingsError(f"[[mapping.meaning_rules]] keyword {keyword!r} is listed twice")
+            # Whole words, optional plural "s", any case.
+            pattern = re.compile(r"(?<![a-z0-9])" + re.escape(keyword) + r"s?(?![a-z0-9])", re.IGNORECASE)
+            rules.append(MeaningRule(keyword, tuple(types), pattern))
+    return tuple(rules)
+
+
+def _instruction_patterns(journals: dict) -> tuple[InstructionPattern, ...]:
+    tables = _value(journals, "instruction_patterns", list, "journals")
+    patterns = []
+    for table in tables:
+        if not isinstance(table, dict) or set(table) != {"name", "pattern"}:
+            raise SettingsError("[[journals.instruction_patterns]] each entry needs name and pattern, nothing else")
+        name, text = table["name"], table["pattern"]
+        if not isinstance(name, str) or not name or not isinstance(text, str) or not text:
+            raise SettingsError("[[journals.instruction_patterns]] name and pattern must be text")
+        try:
+            patterns.append(InstructionPattern(name, re.compile(text)))
+        except re.error as exc:
+            raise SettingsError(f"[[journals.instruction_patterns]] {name!r}: not a valid pattern ({exc})") from None
+    if not patterns:
+        raise SettingsError("[[journals.instruction_patterns]] at least one pattern is needed")
+    return tuple(patterns)
 
 
 def _input_files(inputs: dict) -> tuple[str, ...]:

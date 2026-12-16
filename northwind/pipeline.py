@@ -1,9 +1,11 @@
 """One run: inputs in, outputs out. Deterministic, offline, no AI.
 
-Build status (step 2 of 8): stage 1 checks that every input exists, takes its
+Build status (step 3 of 8): stage 1 checks that every input exists, takes its
 fingerprint and reads it; stage 2 turns the three trial balances into one shape
-and checks them; stage 8 checks that no input changed during the run and writes
-issues.json and run_manifest.json. Stages 3 to 7 arrive in build steps 3 to 6.
+and checks them; stage 3 gives every line a group account; stage 4 checks the
+manual journals and posts the valid ones; stage 8 checks that no input changed
+during the run and writes issues.json and run_manifest.json. Stages 5 to 7
+arrive in build steps 4 to 6.
 Statements will be written only when every STOP gate passes.
 """
 
@@ -15,8 +17,10 @@ from pathlib import Path
 
 from .fingerprint import code_fingerprint, fingerprint_bytes, text_fingerprint
 from .gates import GateResult, IssueLog, StopRun
+from .journals import post_journals
 from .load import load_inputs
 from .model import Issue
+from .mapping import map_accounts
 from .money import MoneyRules
 from .normalise import normalise
 from .settings import Settings
@@ -85,9 +89,11 @@ def run(settings: Settings) -> RunResult:
         try:
             _gate_inputs_present(settings, start, log)
             inputs = load_inputs(settings, log)
-            books = normalise(inputs, settings, log)  # noqa: F841 - used from build step 3
-            # Stages 3-7 (map, journals, translate, consolidate, statements)
-            # are added in build steps 3 to 6.
+            books = normalise(inputs, settings, log)
+            mapped = map_accounts(inputs, books, settings, log)
+            ledger = post_journals(inputs, books, mapped, settings, log)  # noqa: F841 - used from build step 4
+            # Stages 5-7 (translate, consolidate, statements) are added in
+            # build steps 4 to 6.
             _gate_inputs_unchanged(settings, start, log)
             status, stopped_at = COMPLETE, None
         except StopRun as stop:

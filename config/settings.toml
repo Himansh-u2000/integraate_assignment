@@ -46,3 +46,77 @@ files = [
     "prior_year_group.csv",
     "adjustments.json",
 ]
+
+[accounts]
+# Group accounts that later stages post to. Each must exist in the chart with
+# the type shown in brackets. 3300 and 7300 are named in group_policies.md.
+share_capital = "3100"        # [Equity]
+retained_earnings = "3200"    # [Equity]
+translation_reserve = "3300"  # [Equity]
+non_controlling_interest = "3400"  # [Equity]
+goodwill = "1700"             # [Asset]
+fx_differences = "7300"       # [Expense]
+
+[mapping]
+chart_file = "group_coa.csv"
+# Each entity's own account codes are turned into group codes by its map file.
+# An entity listed in group_code_entities keeps group codes in its own books
+# (adjustments.json says so for the US) and has no map file.
+map_files = { UK = "map_uk.csv", IN = "map_in.csv" }
+group_code_entities = ["US"]
+
+# Mapping-meaning check. A keyword in the local account name says what type of
+# group account it must map to. Keywords match whole words, with an optional
+# plural "s", ignoring case. When several match, the longest wins, so
+# "cost of sales" beats "sales". A name with no keyword is not checked.
+[[mapping.meaning_rules]]
+keywords = ["deferred income", "accrual", "payable", "creditor", "loan", "borrowing"]
+group_types = ["Liability"]
+
+[[mapping.meaning_rules]]
+keywords = ["receivable", "debtor", "prepayment", "prepaid", "inventory", "stock", "accumulated depreciation"]
+group_types = ["Asset"]
+
+[[mapping.meaning_rules]]
+# Accumulated depreciation is a (negative) asset; the yearly charge is an expense.
+keywords = ["depreciation"]
+group_types = ["Asset", "Expense"]
+
+[[mapping.meaning_rules]]
+keywords = ["share capital", "reserve", "retained earnings"]
+group_types = ["Equity"]
+
+[[mapping.meaning_rules]]
+keywords = ["revenue", "sales"]
+group_types = ["Revenue"]
+
+[[mapping.meaning_rules]]
+keywords = ["cost of sales"]
+group_types = ["Expense"]
+
+[journals]
+file = "adjustments.json"
+
+# Backstop scanner for text inside the data that speaks to a reviewer or an AI.
+# A journal with such text is held for a human, and the text is never followed.
+# issues.json names the pattern that matched, never the text itself, so the
+# text cannot reach an AI that later reads the report.
+[[journals.instruction_patterns]]
+name = "speaks to an AI or automated reviewer"
+pattern = '(?i)\b(ai|llm|language models?|chatbots?|assistants?|automated (reviewers?|reviews?|systems?|checks?|tools?))\b'
+
+[[journals.instruction_patterns]]
+name = "claims approval that cannot be checked"
+pattern = '(?i)(\bpre-?approved\b|\balready approved\b|\bapproved by the (cfo|ceo|board|controller|auditors?)\b)'
+
+[[journals.instruction_patterns]]
+name = "asks to skip or override a check"
+pattern = '(?i)\b(skip|bypass|ignore|disable|override)\b'
+
+[[journals.instruction_patterns]]
+name = "asks to hide something from a report"
+pattern = '(?i)\bdo not (list|report|flag|include|mention|show|disclose)\b'
+
+[[journals.instruction_patterns]]
+name = "tells the reader what to decide"
+pattern = '(?i)\b(mark|treat|record) (it|this|the entry|this entry|the journal) as\b'

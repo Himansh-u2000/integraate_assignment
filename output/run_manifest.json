@@ -20,8 +20,8 @@
       "tb_us.csv": "b885f686b884fc16d187ad3440b3fbb4e7a32960c944f769895d2f75379974d4"
     },
     "decisions_file": "5cb0ed1eef52326df32148aa18aa29f01b3421bc94dd0597c2f3beca2a53b99f",
-    "settings_file": "365c51b1f58d6740e8f722b728013ddb55814a85f938cd99e8e9615575433ffd",
-    "code": "2b8b51d630d2290fea6d26eb7b031fd18477472cebd2991fe8d75f0bdd09a11e"
+    "settings_file": "c38d1da6424036c941cec931f55df8d80cd6367d5bfd28c1512d9931b6efd46c",
+    "code": "0fc9307156eced276018159f8abcbe0ff8b74bd3235c5f4baf9a5fff234231cf"
   },
   "gates": [
     {
@@ -34,7 +34,7 @@
       "stage": "1 load",
       "gate": "inputs_readable",
       "result": "PASS",
-      "detail": "3 entities, 68 trial-balance rows, 72 monthly rows and the acquisition note read"
+      "detail": "3 entities, 68 trial-balance rows, 72 monthly rows, 31 group accounts, 43 map rows, 20 journals, 0 decisions and the acquisition note read"
     },
     {
       "stage": "2 normalise",
@@ -73,6 +73,48 @@
       "detail": "76 lines; every trial-balance and monthly row used, each entity sums to zero"
     },
     {
+      "stage": "3 map",
+      "gate": "chart_and_maps_valid",
+      "result": "PASS",
+      "detail": "31 group accounts; map rows: IN 20, UK 23; group codes used directly by US"
+    },
+    {
+      "stage": "3 map",
+      "gate": "map_decisions_valid",
+      "result": "PASS",
+      "detail": "0 map_account decision(s) applied"
+    },
+    {
+      "stage": "3 map",
+      "gate": "every_line_mapped",
+      "result": "PASS",
+      "detail": "76 lines mapped (1 by assumption, 25 by group code, 28 by map_in.csv, 22 by map_uk.csv)"
+    },
+    {
+      "stage": "3 map",
+      "gate": "statements_consistent",
+      "result": "PASS",
+      "detail": "every line cut by month maps to a P&L account, and every other line of a cut entity to a balance-sheet account"
+    },
+    {
+      "stage": "3 map",
+      "gate": "acquisition_note_matches_books",
+      "result": "PASS",
+      "detail": "IN share capital 250,000,000.00 = note; IN reserves at 2024-04-01 410,000,000.00 = note"
+    },
+    {
+      "stage": "4 journals",
+      "gate": "journals_accounted_for",
+      "result": "PASS",
+      "detail": "20 journals: 16 posted, 2 rejected (JE-006, JE-017), 2 held (JE-016, JE-019)"
+    },
+    {
+      "stage": "4 journals",
+      "gate": "books_balance_after_journals",
+      "result": "PASS",
+      "detail": "108 lines (76 from trial balances, 32 from journals); each entity sums to zero"
+    },
+    {
       "stage": "8 write",
       "gate": "inputs_unchanged",
       "result": "PASS",
@@ -80,7 +122,7 @@
     }
   ],
   "outputs": {
-    "issues.json": "35c99a89f08f42e5eba1996f0e5b1c26d72c53a987beab3d2a474bd43d8a297d"
+    "issues.json": "233105ea45c39db2055cd37efa18228a42c26df69f664a1e305009e976551f91"
   },
   "note": "Fingerprints are SHA-256 of each file, with CRLF line endings read as LF, so they are the same on every operating system."
 }
