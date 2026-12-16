@@ -29,6 +29,8 @@ MONTHLY_PL_FILES = {"IN": "in_pl_monthly.csv"}
 
 CHART_COLUMNS = ("account_code", "account_name", "account_type", "statement", "cash_flow_category", "normal_balance")
 MAP_COLUMNS = ("local_code", "local_name", "group_code")
+RATE_COLUMNS = ("base_currency", "quote_currency", "rate_type", "rate", "as_of", "convention")
+PRIOR_YEAR_COLUMNS = ("group_account", "account_name", "amount_gbp", "as_of", "note")
 
 
 @dataclass(frozen=True)
@@ -41,6 +43,8 @@ class LoadedInputs:
     map_rows: dict[str, tuple[SourceRow, ...]]  # entity id -> rows of its map file
     journals: RawJournalBatch | None
     decisions: tuple[Decision, ...]
+    rate_rows: tuple[SourceRow, ...]
+    prior_year_rows: tuple[SourceRow, ...]
 
 
 def load_inputs(settings: Settings, log: IssueLog) -> LoadedInputs:
@@ -83,6 +87,8 @@ def load_inputs(settings: Settings, log: IssueLog) -> LoadedInputs:
     map_rows = {entity: read_csv(settings.data_dir / name, MAP_COLUMNS, log) for entity, name in settings.map_files}
     journals = read_journals(settings.data_dir / settings.journals_file, log)
     decisions = read_decisions(settings.decisions_file, log)
+    rate_rows = read_csv(settings.data_dir / settings.rates_file, RATE_COLUMNS, log)
+    prior_year_rows = read_csv(settings.data_dir / settings.prior_year_file, PRIOR_YEAR_COLUMNS, log)
 
     failed = log.stop_count() - stops_before
     tb_count = sum(len(rows) for rows in tb_rows.values())
@@ -95,12 +101,15 @@ def load_inputs(settings: Settings, log: IssueLog) -> LoadedInputs:
         detail=(
             f"{len(entities)} entities, {tb_count} trial-balance rows, {monthly_count} monthly rows, "
             f"{len(chart_rows)} group accounts, {map_count} map rows, {len(journals.journals) if journals else 0} journals, "
-            f"{len(decisions or ())} decisions and the acquisition note read"
+            f"{len(decisions or ())} decisions, {len(rate_rows)} exchange rates, {len(prior_year_rows)} prior-year rows "
+            "and the acquisition note read"
             if failed == 0
             else f"{failed} problem(s) reading the inputs"
         ),
     )
-    return LoadedInputs(entities, tb_rows, monthly_rows, note, chart_rows, map_rows, journals, decisions or ())
+    return LoadedInputs(
+        entities, tb_rows, monthly_rows, note, chart_rows, map_rows, journals, decisions or (), rate_rows, prior_year_rows
+    )
 
 
 def _require_listed(name: str, settings: Settings, log: IssueLog) -> bool:

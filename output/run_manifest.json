@@ -20,8 +20,8 @@
       "tb_us.csv": "b885f686b884fc16d187ad3440b3fbb4e7a32960c944f769895d2f75379974d4"
     },
     "decisions_file": "5cb0ed1eef52326df32148aa18aa29f01b3421bc94dd0597c2f3beca2a53b99f",
-    "settings_file": "c38d1da6424036c941cec931f55df8d80cd6367d5bfd28c1512d9931b6efd46c",
-    "code": "0fc9307156eced276018159f8abcbe0ff8b74bd3235c5f4baf9a5fff234231cf"
+    "settings_file": "0cb6eda16958d2fc53f387f6b066a151dbd877019d75d53fa4ff074f3bf5b347",
+    "code": "9f2cf69d1068eab0250f9421af392d8e9d08c1d3b03949c3035c32df54c7a67e"
   },
   "gates": [
     {
@@ -34,7 +34,7 @@
       "stage": "1 load",
       "gate": "inputs_readable",
       "result": "PASS",
-      "detail": "3 entities, 68 trial-balance rows, 72 monthly rows, 31 group accounts, 43 map rows, 20 journals, 0 decisions and the acquisition note read"
+      "detail": "3 entities, 68 trial-balance rows, 72 monthly rows, 31 group accounts, 43 map rows, 20 journals, 0 decisions, 12 exchange rates, 4 prior-year rows and the acquisition note read"
     },
     {
       "stage": "2 normalise",
@@ -115,6 +115,30 @@
       "detail": "108 lines (76 from trial balances, 32 from journals); each entity sums to zero"
     },
     {
+      "stage": "5 translate",
+      "gate": "rates_valid",
+      "result": "PASS",
+      "detail": "12 rates, 4 opening equity rows"
+    },
+    {
+      "stage": "5 translate",
+      "gate": "every_line_translated",
+      "result": "PASS",
+      "detail": "112 postings (33 GBP, 1 assumed equal to UK share capital, 15 average 2024-01-01 to 2024-12-31, 14 average 2024-07-01 to 2024-12-31, 32 closing 2024-12-31, 1 historical, 1 historical cost, 1 opening carrying amount, 4 policy 3, 10 spot at acquisition 2024-07-01); 2 without a GBP amount"
+    },
+    {
+      "stage": "5 translate",
+      "gate": "translation_difference_rechecked",
+      "result": "PASS",
+      "detail": "US 154,486.88 gain (both ways); IN 108,544.12 loss (both ways)"
+    },
+    {
+      "stage": "5 translate",
+      "gate": "entities_balance_in_gbp",
+      "result": "PASS",
+      "detail": "US, UK, IN sum to zero in GBP (2 null revaluation postings left out: they come in pairs that offset each other)"
+    },
+    {
       "stage": "8 write",
       "gate": "inputs_unchanged",
       "result": "PASS",
@@ -122,7 +146,7 @@
     }
   ],
   "outputs": {
-    "issues.json": "233105ea45c39db2055cd37efa18228a42c26df69f664a1e305009e976551f91"
+    "issues.json": "6cb9bcff5fe52ab83cdf19621e33ec4a7988a025d502a1fb225ec561892e7f01"
   },
   "note": "Fingerprints are SHA-256 of each file, with CRLF line endings read as LF, so they are the same on every operating system."
 }

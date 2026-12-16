@@ -4,7 +4,7 @@ Bundle ID: NWG-D0BC
 
 Consolidates Northwind Inc. (US, USD), Northwind UK Ltd (GBP, 100%) and Northwind India Pvt Ltd (INR, 80% from 1 July 2024) into GBP statements for the year ended 31 December 2024. Every figure is made by code and traces back to source rows.
 
-> **Build status: step 3 of 8.** The run checks and fingerprints every input, reads the three trial balances into one shape (debit = plus, credit = minus), checks that each balances, cuts India's income and expense at 1 July 2024, gives every line a group account, and checks the 20 manual journals (posted, rejected or held). It writes `issues.json` and `run_manifest.json`. The statements arrive in later steps. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> **Build status: step 4 of 8.** The run checks and fingerprints every input, reads the three trial balances into one shape (debit = plus, credit = minus), checks that each balances, cuts India's income and expense at 1 July 2024, gives every line a group account, checks the 20 manual journals (posted, rejected or held), and translates every line into GBP at the rates in `fx_rates.csv` (no other rates are ever used). It writes `issues.json` and `run_manifest.json`. The statements arrive in later steps. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Requirements
 
@@ -31,7 +31,7 @@ python -m unittest discover -s tests -t . -v
 | Path | What |
 |---|---|
 | `Integraate_Assignment/` | The original data bundle. Never edited. |
-| `config/settings.toml` | Precision, rounding, financial year, input file list |
+| `config/settings.toml` | Precision, rounding, financial year, input file list, group account roles, the investment accounts, and the two emailed assumptions (each can be switched off) |
 | `decisions/decisions.json` | Human-approved fixes: `map_account`, `post_journal`, `hold_journal` (empty so far; format in `northwind/load/decisions_file.py`) |
 | `northwind/` | The engine |
 | `tests/` | Tests |

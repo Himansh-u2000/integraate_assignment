@@ -1,7 +1,7 @@
 {
   "run_status": "COMPLETE",
   "stopped_at": null,
-  "issue_count": 8,
+  "issue_count": 10,
   "issues": [
     {
       "id": "ISS-001",
@@ -122,6 +122,39 @@
       "message": "JE-019 (US, 2024-12-31, 'Accrue FY2024 audit fee (external auditors)'): it has the same entity, date, accounts and amounts as JE-014 (48,000.00 USD). Assumed to be a repeat, so JE-014 is posted and JE-019 is not (A-REPEAT-JE-019). If both are real, approve a post_journal decision for JE-019.",
       "refs": [
         "adjustments.json:L351#JE-019"
+      ]
+    },
+    {
+      "id": "ISS-009",
+      "severity": "RECORD",
+      "stage": "5 translate",
+      "category": "historical_rate_missing",
+      "file": "tb_us.csv",
+      "line": 9,
+      "amount": 1270000.00,
+      "currency": "USD",
+      "action": "assumed",
+      "message": "US holds its investment in UK (tb_us.csv:L9) at 1,270,000.00 USD, paid when UK was bought on 2016-03-01. Its GBP cost needs the rate on that day, but fx_rates.csv has no GBP/USD spot rate for 2016-03-01, and no route through another currency; for GBP/USD it has only: opening 2023-12-31 (fx_rates.csv:L2), average 2024-01-01 to 2024-12-31 (fx_rates.csv:L3), h2_average 2024-07-01 to 2024-12-31 (fx_rates.csv:L4), spot 2024-07-01 (fx_rates.csv:L5), closing 2024-12-31 (fx_rates.csv:L6). As agreed (emailed question 2), its GBP cost is taken to equal UK's share capital, 1,000,000.00 GBP (tb_uk.csv:L14), so there is no goodwill on UK (A-INV-UK). To turn this off, set investment_without_rate_equals_share_capital = false in settings; the figures that depend on it then become null.",
+      "refs": [
+        "tb_us.csv:L9",
+        "tb_uk.csv:L14"
+      ]
+    },
+    {
+      "id": "ISS-010",
+      "severity": "RECORD",
+      "stage": "5 translate",
+      "category": "closing_rate_missing",
+      "file": "tb_uk.csv",
+      "line": 3,
+      "amount": 23010.00,
+      "currency": "GBP",
+      "action": "blocked",
+      "message": "tb_uk.csv:L3 UK 1210 Bank - DBS SGD holds 40,000.00 SGD, booked at 23,010.00 GBP. Policy 3 says retranslate it at the closing rate, but fx_rates.csv has no GBP/SGD closing rate for 2024-12-31, and no route through another currency; for GBP/SGD it has only: opening 2023-12-31 (fx_rates.csv:L12), average 2024-01-01 to 2024-12-31 (fx_rates.csv:L13). Its GBP value at 2024-12-31 is therefore null (control figure sgd_bank_gbp). The exchange difference that policy 3 would post to 7300 is unknown too, so it is null (tb_uk.csv:L3/revalue and tb_uk.csv:L3/revalue-fx). Nothing is assumed in its place: every total that includes either of them is null as well (group accounts 1100 and 7300, and so, for example, total assets, group profit and total equity).",
+      "refs": [
+        "tb_uk.csv:L3",
+        "tb_uk.csv:L3/revalue",
+        "tb_uk.csv:L3/revalue-fx"
       ]
     }
   ]

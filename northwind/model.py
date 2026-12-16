@@ -160,19 +160,29 @@ class Posting:
     entity: str
     group_account: str
     currency: str
-    amount_local: Decimal
-    amount_gbp: Decimal | None
+    amount_local: Decimal | None  # None only when the amount is unknown in every currency
+    amount_gbp: Decimal | None  # None: cannot be worked out from the inputs (issues.json says why)
     rule: str
     derived_from: tuple[str, ...]
     rate_ref: str | None = None
     decision_id: str | None = None
+    rate: Decimal | None = None  # units of the line's currency per 1 GBP; None if not a single rate
+    pre_acquisition: bool = False
+    mapped_by: str | None = None  # how the group account was chosen (map-file row, group code, A-..., D-...)
+    journal: str | None = None
 
     def __post_init__(self) -> None:
         if self.kind not in POSTING_KINDS:
             raise ValueError(f"unknown posting kind {self.kind!r}")
-        _require_decimal("amount_local", self.amount_local)
+        if self.amount_local is None:
+            if self.amount_gbp is not None:
+                raise ValueError(f"posting {self.id}: a GBP amount needs a known local amount")
+        else:
+            _require_decimal("amount_local", self.amount_local)
         if self.amount_gbp is not None:
             _require_decimal("amount_gbp", self.amount_gbp)
+        if self.rate is not None:
+            _require_decimal("rate", self.rate)
         if not isinstance(self.derived_from, tuple) or not self.derived_from:
             raise ValueError(f"posting {self.id} has no source: nothing may appear from nowhere")
         if not self.rule:

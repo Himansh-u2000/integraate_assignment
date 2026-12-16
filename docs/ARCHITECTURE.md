@@ -2,7 +2,7 @@
 
 Bundle ID NWG-D0BC · FY2024 · presentation currency GBP
 
-> **Status: draft.** Written at design time; updated through build step 3 of 8. Anything marked *(planned)* is designed but not built yet. This note goes when the build is complete.
+> **Status: draft.** Written at design time; updated through build step 4 of 8. Anything marked *(planned)* is designed but not built yet. This note goes when the build is complete.
 
 ## 1. The problem and five principles
 
@@ -14,7 +14,7 @@ The arithmetic is easy. The inputs are not. There are three ERP export formats, 
 2. **Same inputs, same bytes.** Four things fully decide the outputs: the data files, the approved decisions, the settings file and the code. Two runs on the same four give byte-identical files.
 3. **Every figure traces to source rows**, and code checks the traces instead of only printing them.
 4. **Never guess.**
-   - Missing from the inputs → `null` with a reason.
+   - Missing from the inputs → `null` with a reason. Every total that needs the missing part is `null` too: no booked value, other date's rate or other stand-in is put in its place.
    - Wrong, but the inputs show the fix → a logged decision, approved by a human, which can be switched off. Marked `assumed`.
    - Wrong, and the fix is unclear → `blocked`.
 5. **Accuracy over speed.** When the system cannot be sure, it stops or asks a human.
@@ -59,12 +59,12 @@ The only path from an AI idea to a number runs through a human approval.
 | 2 Normalise | One small reader per ERP format (NetSuite debit/credit, Sage signed balance, Tally Dr/Cr), chosen by `entities.csv`, gives one row shape: debit = plus, credit = minus. Two rows with the same account stay two lines. India's income and expense are cut by month at 1 July: April–June is kept but marked pre-acquisition | Each trial balance balances; each India monthly ledger adds up to its trial-balance row; India's April–June profit equals the acquisition note; the note agrees with `entities.csv` and adds up; every source row is used |
 | 3 Map | Local accounts → group accounts. Priority: approved decision, then assumed fix, then map file, then (US) the group code itself. A keyword rule in settings checks what each mapping means, longest keyword first ("cost of sales" beats "sales") | Every line placed; no mapping breaks a keyword rule unless the chart shows the one right account (then "assumed", e.g. UK 2310 → 2300); India's month-cut lines are P&L and the rest balance sheet; India's share capital and opening reserves equal the acquisition note |
 | 4 Journals | Checks all 20 manual journals: **posted**, **rejected** (never postable: unbalanced, outside FY2024, bad line) or **held** for a human (unplaceable account, before acquisition, instruction-like text, possible repeat) | Counts add up to 20; every entity still balances after posting |
-| 5 Translate | Policy rates: closing for balances, average for income and expense (FY for the US, H2 for India), historical for equity; cross rates via USD; retranslation of foreign-currency items inside each entity | A missing rate gives `null` plus an issue, never an outside rate |
+| 5 Translate | Policy rates: closing for balances, average for income and expense (FY for the US, H2 for India), historical for equity and for investments in subsidiaries; India's equity and its April–June income and expense at the acquisition-date spot rate; cross rates via USD; retranslation of foreign-currency items inside each entity | A missing rate gives `null` plus an issue, never an outside rate; each translation difference is worked out twice (line by line, and by formula) and the two must agree; each entity sums to zero in GBP |
 | 6 Consolidate | Intercompany elimination invoice by invoice (with in-transit items), investment elimination, goodwill, NCI, translation reserve split | Intercompany nets to zero, or the remaining gap is explained by named causes |
 | 7 Statements | Balance sheet, P&L, changes in equity, control figures, and an explicit rounding-difference line | Balance sheet balances; profit equals the equity movement; NCI and reserve roll forward; re-add, completeness and no-orphan checks |
 | 8 Write | Outputs in a fixed order, UTF-8, LF; manifest of fingerprints | Inputs unchanged since the start of the run |
 
-Built so far: stages 1 to 4 and stage 8 (unchanged-inputs gate, `issues.json`, `run_manifest.json`).
+Built so far: stages 1 to 5 and stage 8 (unchanged-inputs gate, `issues.json`, `run_manifest.json`).
 
 ## 4. When a check fails: STOP or RECORD
 
@@ -72,7 +72,7 @@ Every problem becomes an issue with one of two severities.
 
 **RECORD: the problem is inside one item.** The item is set aside or flagged, the reason is written down, and the run continues. Examples from this data:
 - JE-006 does not balance, so only that journal is rejected.
-- There is no GBP/SGD closing rate, so `sgd_bank_gbp` becomes `null` with the reason.
+- There is no GBP/SGD closing rate, so `sgd_bank_gbp` becomes `null` with the reason, and so does every total that includes the bank or its exchange difference.
 - `IN-GST-ITC` has no mapping, so only JE-016 is held.
 - The intercompany balances disagree, and the gap is explained by its causes.
 
@@ -199,4 +199,6 @@ Before anything is written, every gate in section 3 must pass. A failed STOP gat
 
 **Built (step 3):** the map and journals stages, and the `decisions.json` reader with three actions: `map_account`, `post_journal`, `hold_journal`. A post_journal decision can release only a possible repeat or an instruction-text hold; it can never post a rejected journal. A decision that changes nothing is flagged. Instruction-like text is found by fixed patterns in settings; `issues.json` names the pattern, never the text, so the text cannot reach an AI that reads the report later. JSON inputs refuse numbers (amounts must be text) and repeated keys. Result on the real data: 16 journals posted, JE-006 and JE-017 rejected, JE-016 held (account IN-GST-ITC), JE-019 held as an assumed repeat of JE-014.
 
-**Planned, in order:** translation; consolidation; statements with all gates plus `explain` and `verify`; then the agent layer (`investigate`, `approve`, replay).
+**Built (step 4):** the translate stage and the readers for `fx_rates.csv` and `prior_year_group.csv`. Each rate row must say which way round it is (`USD per 1 GBP`); a reversed, repeated or zero rate stops the run. A rate is found by meaning and date (closing at 31 December, the average for the period the entity is in the group, spot on a stated day), and GBP/INR is the product of two given rates, as policy 2 allows. The parent's equity is carried at its opening amount in the group: share capital at the historical figure in `prior_year_group.csv`, and the rest so that, after step 5 removes the investment in the UK, opening group equity equals last year's report (checked: 14,267,097.93). The investment in India is at the 1 July spot rate. The investment in the UK has no 2016 rate, so its GBP cost is taken to equal the UK's share capital (emailed question 2, marked `assumed`, can be turned off in settings: the dependent figures then become `null`). Inside the UK, the USD intercompany payable is retranslated at the closing rate (a loss of 11,957.88 to 7300); the SGD bank cannot be, because there is no GBP/SGD closing rate. Its booked 23,010.00 GBP stays as a fact, and next to it the engine posts the exchange difference as a pair of `null` postings (to the bank, 1100, and to 7300). So `sgd_bank_gbp`, the cash line, FX differences and every total that includes them (total assets, group profit, total equity) come out `null`, with the reason in `issues.json` (marked `blocked`). Nothing is assumed in its place. Translation differences on the real data: US gain 154,486.88, India loss 108,544.12, both matching a separate hand calculation.
+
+**Planned, in order:** consolidation; statements with all gates plus `explain` and `verify`; then the agent layer (`investigate`, `approve`, replay).

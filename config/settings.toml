@@ -120,3 +120,29 @@ pattern = '(?i)\bdo not (list|report|flag|include|mention|show|disclose)\b'
 [[journals.instruction_patterns]]
 name = "tells the reader what to decide"
 pattern = '(?i)\b(mark|treat|record) (it|this|the entry|this entry|the journal) as\b'
+
+[translation]
+rates_file = "fx_rates.csv"
+prior_year_file = "prior_year_group.csv"
+# Two calculations of each translation difference (line by line, and by
+# formula) must agree within this amount of GBP. They are done in a different
+# order, so the 34th digit can differ; anything bigger is a real error.
+recheck_tolerance = "0.000001"
+
+[investments]
+# The group account in the parent's books that holds its investment in each
+# subsidiary. Investments are carried at historical cost, not retranslated.
+UK = "1600"
+IN = "1610"
+
+[assumptions]
+# Answers to the emailed clarifying questions. Each is marked "assumed" in
+# issues.json. Set to false to turn one off: the figures that depend on it
+# then become null, with the reason.
+#
+# Question 2: the US bought the UK in 2016 and fx_rates.csv has no 2016 rate.
+# Take the investment's GBP cost to equal the UK's share capital (no goodwill).
+investment_without_rate_equals_share_capital = true
+# Question 1: the non-controlling interest takes its ownership share (20%) of
+# India's translation differences.
+nci_shares_translation_difference = true

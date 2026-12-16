@@ -13,6 +13,7 @@ import re
 import tomllib
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -81,6 +82,12 @@ class Settings:
     meaning_rules: tuple[MeaningRule, ...]
     journals_file: str
     instruction_patterns: tuple[InstructionPattern, ...]
+    rates_file: str
+    prior_year_file: str
+    recheck_tolerance: Decimal
+    investments: tuple[tuple[str, str], ...]  # (subsidiary id, group account in the parent's books)
+    investment_without_rate_equals_share_capital: bool
+    nci_shares_translation_difference: bool
 
     def account(self, role: str) -> str:
         return dict(self.accounts)[role]
@@ -109,6 +116,9 @@ def load_settings(
     accounts = _table(raw, "accounts")
     mapping = _table(raw, "mapping")
     journals = _table(raw, "journals")
+    translation = _table(raw, "translation")
+    investments = _table(raw, "investments")
+    assumptions = _table(raw, "assumptions")
 
     fy_start = _date(period, "fy_start")
     fy_end = _date(period, "fy_end")
@@ -151,6 +161,25 @@ def load_settings(
     if both:
         raise SettingsError(f"[mapping] {', '.join(both)} cannot have a map file and also use group codes")
     journals_file = listed("journals", "file", _value(journals, "file", str, "journals"))
+    rates_file = listed("translation", "rates_file", _value(translation, "rates_file", str, "translation"))
+    prior_year_file = listed("translation", "prior_year_file", _value(translation, "prior_year_file", str, "translation"))
+    tolerance_text = _value(translation, "recheck_tolerance", str, "translation")
+    try:
+        tolerance = Decimal(tolerance_text)
+    except InvalidOperation:
+        raise SettingsError("[translation] recheck_tolerance must be a number written as text") from None
+    if not Decimal(0) < tolerance <= Decimal("0.01"):
+        raise SettingsError("[translation] recheck_tolerance must be above 0 and at most 0.01")
+    investment_accounts = []
+    for entity, code in sorted(investments.items()):
+        if not isinstance(code, str) or not code:
+            raise SettingsError(f"[investments] {entity} must name a group account")
+        investment_accounts.append((entity, code))
+    if len({code for _, code in investment_accounts}) != len(investment_accounts):
+        raise SettingsError("[investments] each subsidiary needs its own account")
+    known_assumptions = {"investment_without_rate_equals_share_capital", "nci_shares_translation_difference"}
+    if set(assumptions) != known_assumptions:
+        raise SettingsError(f"[assumptions] must set exactly {', '.join(sorted(known_assumptions))}")
 
     return Settings(
         settings_file=path,
@@ -173,6 +202,12 @@ def load_settings(
         meaning_rules=_meaning_rules(mapping),
         journals_file=journals_file,
         instruction_patterns=_instruction_patterns(journals),
+        rates_file=rates_file,
+        prior_year_file=prior_year_file,
+        recheck_tolerance=tolerance,
+        investments=tuple(investment_accounts),
+        investment_without_rate_equals_share_capital=_switch(assumptions, "investment_without_rate_equals_share_capital", "assumptions"),
+        nci_shares_translation_difference=_switch(assumptions, "nci_shares_translation_difference", "assumptions"),
     )
 
 
@@ -189,6 +224,14 @@ def _value(table: dict, key: str, kind: type, section: str):
     value = table[key]
     if isinstance(value, bool) or not isinstance(value, kind):
         raise SettingsError(f"[{section}] {key} must be a {kind.__name__}")
+    return value
+
+
+def _switch(table: dict, key: str, section: str) -> bool:
+    """A true/false setting. Only true or false: not 1, 0 or "yes"."""
+    value = table.get(key)
+    if not isinstance(value, bool):
+        raise SettingsError(f"[{section}] {key} must be true or false")
     return value
 
 
