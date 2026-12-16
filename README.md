@@ -1,0 +1,39 @@
+# Northwind Group consolidation (FY2024, GBP)
+
+Bundle ID: NWG-D0BC
+
+Consolidates Northwind Inc. (US, USD), Northwind UK Ltd (GBP, 100%) and Northwind India Pvt Ltd (INR, 80% from 1 July 2024) into GBP statements for the year ended 31 December 2024. Every figure is made by code and traces back to source rows.
+
+> **Build status: step 1 of 8 (skeleton).** The run checks and fingerprints every input and writes `issues.json` and `run_manifest.json`. The statements arrive in later steps. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Requirements
+
+Python 3.11 or newer. Standard library only: nothing to install.
+
+## Run
+
+```
+python -m northwind run
+```
+
+On Windows, if `python` is not found, use `py -m northwind run`.
+
+Outputs go to `output/`. Exit code 0 means the run completed; 1 means a check stopped it (see `output/issues.json`); 2 means the settings file is missing or wrong.
+
+## Test
+
+```
+python -m unittest discover -s tests -t . -v
+```
+
+## Where things are
+
+| Path | What |
+|---|---|
+| `Integraate_Assignment/` | The original data bundle. Never edited. |
+| `config/settings.toml` | Precision, rounding, financial year, input file list |
+| `decisions/decisions.json` | Human-approved fixes (empty so far) |
+| `northwind/` | The engine |
+| `tests/` | Tests |
+| `output/` | Generated files |
+| `docs/ARCHITECTURE.md` | The design |

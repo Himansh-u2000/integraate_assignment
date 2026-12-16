@@ -1,0 +1,48 @@
+# Northwind consolidation settings.
+#
+# Only four things may change a number: the data files, decisions/decisions.json,
+# this file and the code. Nothing else is read (no environment variables, no
+# today's date, no internet). Paths are relative to the repository root.
+
+[paths]
+data_dir = "Integraate_Assignment/Northwind_TakeHome_v2/data"
+output_dir = "output"
+decisions_file = "decisions/decisions.json"
+
+[period]
+fy_start = "2024-01-01"
+fy_end = "2024-12-31"
+presentation_currency = "GBP"
+
+[money]
+# Significant digits kept in every intermediate step.
+precision = 34
+# Rounding at the 34th digit inside calculations (unbiased, Python's standard).
+internal_rounding = "ROUND_HALF_EVEN"
+# Rounding of reported figures. group_policies.md says "2 decimal places" but
+# not how; half-up is the usual accounting choice (2.345 -> 2.35).
+report_rounding = "ROUND_HALF_UP"
+report_places = 2
+
+[report]
+control_figures_file = "control_figures_hh.json"
+
+[inputs]
+# Read from this exact list, never by scanning the folder.
+files = [
+    "entities.csv",
+    "tb_us.csv",
+    "tb_uk.csv",
+    "tb_in.csv",
+    "in_pl_monthly.csv",
+    "group_coa.csv",
+    "map_uk.csv",
+    "map_in.csv",
+    "intercompany.csv",
+    "subledger_controls.csv",
+    "acquisition_note.md",
+    "group_policies.md",
+    "fx_rates.csv",
+    "prior_year_group.csv",
+    "adjustments.json",
+]

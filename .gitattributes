@@ -1,0 +1,8 @@
+# Every machine must get exactly the same bytes, so input fingerprints and
+# outputs match on Windows, macOS and Linux. Without this, Git with
+# core.autocrlf=true gives Windows CRLF line endings and other systems LF.
+# See docs/ARCHITECTURE.md, section "Repeatability".
+* text=auto eol=lf
+*.pdf binary
+*.zip binary
+*.png binary

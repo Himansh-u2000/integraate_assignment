@@ -1,0 +1,44 @@
+{
+  "run_status": "COMPLETE",
+  "stopped_at": null,
+  "inputs": {
+    "data_files": {
+      "acquisition_note.md": "4f22f310c58a4403c99c1de91b482f568181d5277e4c476205f7a6a9f9a90b0e",
+      "adjustments.json": "79425ab26afef47ae65fa980530b32d4b1625d28f5fff2de25da4884753ab2a0",
+      "entities.csv": "3310275d7b629c4a10919142c0821db94a64567eac1e0412df529f5e9da1259f",
+      "fx_rates.csv": "90b11743bd24131c80f29d8b3108836b58e826f20edc204a037e66e0035222cb",
+      "group_coa.csv": "2cefe574fc7d9f9de894ca428dcd4221524cb085ecbd0a5378f9891403234c02",
+      "group_policies.md": "00888e755e03b2b275bb9b77b5e71916a26b2a23cfda4dffd1dbd47447cc05d4",
+      "in_pl_monthly.csv": "407057a81f6234fc4af73d35744afd23150d16dcb6a9322b781510620f561ff4",
+      "intercompany.csv": "39a3d817018010e90230f3203b1a31ca9f5da83d8dc21c4fd69b31f0b14b3538",
+      "map_in.csv": "bd88b824a62a031fa2a558b93476eb18816114f044cb3afd3783f9d64a009840",
+      "map_uk.csv": "611192c47d994be4ebebbfa92ea83f0fe22fae64d3d231dc62b8aa07598039ee",
+      "prior_year_group.csv": "991e9c69cd22c8afc8772ff417eb537ba258df62b8d8b0539b8cdaad41141ebc",
+      "subledger_controls.csv": "8e074a24c47dd1b98d7b746698024c87f7105eda38d303e085db0a509f2d63ed",
+      "tb_in.csv": "e44a296efd8d3005836deccdad558c3e15fcc580a71a66548fef9a7023bbd607",
+      "tb_uk.csv": "4e447fc32588693c89c71337373355175162d1b0446604dd1589ca8f9d4262e2",
+      "tb_us.csv": "b885f686b884fc16d187ad3440b3fbb4e7a32960c944f769895d2f75379974d4"
+    },
+    "decisions_file": "5cb0ed1eef52326df32148aa18aa29f01b3421bc94dd0597c2f3beca2a53b99f",
+    "settings_file": "365c51b1f58d6740e8f722b728013ddb55814a85f938cd99e8e9615575433ffd",
+    "code": "f11dcf5bc3e61eaa7ca15030110cbc89f1002af8138eb9260453ece262d09b9b"
+  },
+  "gates": [
+    {
+      "stage": "1 load",
+      "gate": "inputs_present",
+      "result": "PASS",
+      "detail": "15 of 15 data files found; decisions file found"
+    },
+    {
+      "stage": "8 write",
+      "gate": "inputs_unchanged",
+      "result": "PASS",
+      "detail": "every input has the same fingerprint as at the start"
+    }
+  ],
+  "outputs": {
+    "issues.json": "52c531b69966de3024cca493f40656d21e62adfc3a6c90a91ab48af0bfad974a"
+  },
+  "note": "Fingerprints are SHA-256 of each file, with CRLF line endings read as LF, so they are the same on every operating system."
+}

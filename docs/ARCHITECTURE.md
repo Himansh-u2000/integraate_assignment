@@ -1,0 +1,198 @@
+# Northwind Group consolidation: architecture
+
+Bundle ID NWG-D0BC · FY2024 · presentation currency GBP
+
+> **Status: draft.** Written at design time, during build step 1 of 8. Anything marked *(planned)* is designed but not built yet. This note goes when the build is complete.
+
+## 1. The problem and five principles
+
+Northwind has three entities: the US parent (USD), the UK subsidiary (GBP, 100% owned) and the India subsidiary (INR, 80% owned, bought on 1 July 2024). They must be combined into one set of GBP statements for FY2024.
+
+The arithmetic is easy. The inputs are not. There are three ERP export formats, mappings that are wrong, journals that should not be posted, intercompany balances that disagree, exchange rates that are missing, and text written to manipulate automated tools. So the design rests on five principles:
+
+1. **Code makes every number.** No AI model does arithmetic, approves a journal or fills a gap.
+2. **Same inputs, same bytes.** Four things fully decide the outputs: the data files, the approved decisions, the settings file and the code. Two runs on the same four give byte-identical files.
+3. **Every figure traces to source rows**, and code checks the traces instead of only printing them.
+4. **Never guess.**
+   - Missing from the inputs → `null` with a reason.
+   - Wrong, but the inputs show the fix → a logged decision, approved by a human, which can be switched off. Marked `assumed`.
+   - Wrong, and the fix is unclear → `blocked`.
+5. **Accuracy over speed.** When the system cannot be sure, it stops or asks a human.
+
+## 2. System overview
+
+```
+ INPUTS (read-only)              ENGINE (code only: no AI, no network)          OUTPUTS
+ data files (bundle) ──┐   ┌────────────────────────────────────────────┐   output/ 7 files
+ decisions.json ───────┼──►│ 1 Load → 2 Normalise → 3 Map → 4 Journals →│──► + lineage.json
+ settings.toml ────────┘   │ 5 Translate → 6 Consolidate → 7 Statements │    + run_manifest.json
+        ▲                  │ → 8 Write       (a gate after every stage) │
+        │ human approves   └──────────────────────┬─────────────────────┘
+        │                                         │ open issues
+        │                  ┌──────────────────────▼─────────────────────┐
+        └── proposals.json │ AGENT (separate command, planned):          │
+                           │ investigator + reader → proposals only      │
+                           └─────────────────────────────────────────────┘
+```
+
+| Layer | What it is | What it may change |
+|---|---|---|
+| Engine | Plain Python, standard library only, no network | Makes every number |
+| Agent *(planned)* | Two model roles with read-only tools | Nothing. It writes proposals only |
+| Human | The accountant | Approves proposals into `decisions/decisions.json` |
+
+The only path from an AI idea to a number runs through a human approval.
+
+| Command | Purpose | Needs AI |
+|---|---|---|
+| `python -m northwind run` | Consolidate and write all outputs (the one command in the README) | No |
+| `python -m northwind verify` *(planned)* | Re-run in a clean folder and compare with the committed fingerprints | No |
+| `python -m northwind explain <figure>` *(planned)* | Print a figure's lineage down to source rows | No |
+| `python -m northwind investigate` *(planned)* | The agent works on open issues and writes `proposals.json`; `--replay` reuses saved runs | Live only |
+| `python -m northwind approve <id>` *(planned)* | Move a proposal into `decisions.json`, stamped with approver and date | No |
+
+## 3. The engine: stages and gates
+
+| Stage | Does | Gate after it |
+|---|---|---|
+| 1 Load | Reads the files named in settings (never by scanning the folder), fingerprints them, makes frozen rows | Every file present and readable; columns as expected; every amount is plain digits |
+| 2 Normalise | One small reader per format (US debit/credit, UK signed balance, India Dr/Cr) gives one row shape: debit = plus, credit = minus. Keeps only India's July–December income and expense | Each trial balance balances; India's April–June profit equals the acquisition note; April–December equals the trial balance |
+| 3 Map | Local accounts → group accounts, from the map files plus approved decisions | Unmapped codes; mappings whose meaning conflicts with the group account type |
+| 4 Journals | Checks all 20 manual journals: posted, rejected or held | Balanced; dated in FY2024; known entity and accounts; possible duplicates; instruction-like text; counts add up to 20 |
+| 5 Translate | Policy rates: closing for balances, average for income and expense (FY for the US, H2 for India), historical for equity; cross rates via USD; retranslation of foreign-currency items inside each entity | A missing rate gives `null` plus an issue, never an outside rate |
+| 6 Consolidate | Intercompany elimination invoice by invoice (with in-transit items), investment elimination, goodwill, NCI, translation reserve split | Intercompany nets to zero, or the remaining gap is explained by named causes |
+| 7 Statements | Balance sheet, P&L, changes in equity, control figures, and an explicit rounding-difference line | Balance sheet balances; profit equals the equity movement; NCI and reserve roll forward; re-add, completeness and no-orphan checks |
+| 8 Write | Outputs in a fixed order, UTF-8, LF; manifest of fingerprints | Inputs unchanged since the start of the run |
+
+Built so far: stage 1 (files present, fingerprints) and stage 8 (unchanged-inputs gate, `issues.json`, `run_manifest.json`).
+
+## 4. When a check fails: STOP or RECORD
+
+Every problem becomes an issue with one of two severities.
+
+**RECORD: the problem is inside one item.** The item is set aside or flagged, the reason is written down, and the run continues. Examples from this data:
+- JE-006 does not balance, so only that journal is rejected.
+- There is no GBP/SGD closing rate, so `sgd_bank_gbp` becomes `null` with the reason.
+- `IN-GST-ITC` has no mapping, so only JE-016 is held.
+- The intercompany balances disagree, and the gap is explained by its causes.
+
+**STOP: the whole result cannot be trusted.** Examples:
+- a trial balance does not balance;
+- the consolidated balance sheet does not balance;
+- an input file changed during the run;
+- a required file or column is missing;
+- a figure fails the re-add check, which means a bug in our code.
+
+**A STOP writes no statements, only `issues.json` and the manifest.** Writing statements with a warning would be worse:
+
+1. Warnings get separated from numbers. A figure is copied into an email or a board pack, and the warning stays behind.
+2. A figure that looks right but is wrong is the most damaging thing a reporting system can produce.
+3. The CFO signs these statements. A missing statement delays a decision; a wrong one that gets signed is a real business problem.
+4. It is the whole-report version of the rule "an honest null beats a confident guess".
+
+What a STOP run leaves behind:
+- `issues.json` with `run_status: "STOPPED"`, the stage, and every STOP issue with its file, line, amount and message. All STOP problems at that stage are reported, not just the first.
+- `run_manifest.json` with every gate result and every input fingerprint, so the failing input can be identified.
+- Nothing else. Each run first deletes every file the program can write, so a statement from an earlier run can never be mistaken for the current one. Files the program does not own are left alone.
+- Exit code 1, so scripts and CI see the failure.
+
+The behaviour is predictable. If one amount in `tb_us.csv` is changed, the run stops at stage 2 and reports that the US trial balance is out by exactly that amount.
+
+With the data as supplied, no STOP should fire: the three trial balances balance, and every known problem is a RECORD case. STOP is a safety net for broken data and for bugs in our code.
+
+**Trade-offs.** One broken entity blocks the whole group report. During a real month-end close a CFO may want a rough view anyway. The full product would add a separate, clearly labelled *preview* mode, never used for signed statements; the prototype does not have one. And STOP should be rare: if it fired often, problems would have been classified wrongly.
+
+## 5. Agent topology for the full product *(planned)*
+
+**Why an agent.** Most human time in a close goes into investigation. Why do the intercompany balances disagree? What is this unmapped account? Are these two journals the same entry? That work is open-ended, needs several look-ups, and cannot be fully specified in advance. That is where an agent earns its place.
+
+**Why not an agent in the middle.** The order of accounting steps is fixed by policy, so letting a model choose it adds risk and no value. And an agent judged by whether checks pass can learn to make checks pass, for example by booking the USD 10,160 intercompany gap to an FX account (a "plug"). So the agent investigates and proposes. It never runs the engine or writes a number.
+
+**Topology: two model roles, not a team.**
+
+| Part | Kind | Can do |
+|---|---|---|
+| Investigator | LLM (Claude Opus 5.5) with read-only tools: get issue, get rows, search rows, list group accounts, read a policy rule, get a text label | Look things up and call `propose` |
+| Reader | LLM with no tools | Turn free text (memos, descriptions) into one label: `NORMAL`, `LOOKS_LIKE_INSTRUCTION` or `UNCLEAR` |
+| Validator | Code | Check a proposal's format and evidence, apply it to a throwaway copy, re-run the gates |
+| Human | Accountant | Approve or reject; switch decisions off |
+
+**A fixed action menu, with pointers instead of numbers.** The agent can only propose `map_account`, `apply_policy_rule`, `hold_journal`, `set_null` or `escalate_to_human`. None of these has an amount field. To fix the intercompany gap it can only say "apply policy 5 (in-transit items) to `intercompany.csv` line 6". The engine reads 10,160 from that row and books it at the closing rate. Tool inputs are schema-enforced by the API (`strict: true`) and checked again by code.
+
+**Self-correction loop.** Propose → the validator checks format and evidence → applies the proposal to a throwaway copy → re-runs every gate → if any gate gets worse, the reason goes back to the agent (at most 3 tries) → otherwise the proposal waits in `proposals.json` for a human. Each issue may be investigated twice, independently; if the two answers differ, the proposal is marked "agent unsure".
+
+**Where the AI earns its place.**
+
+| Problem | Handled by |
+|---|---|
+| Trial balances; JE-006 balance; JE-017 date; UK wages on two cost centres; India pre-acquisition months; missing SGD rate; missing 2016 rate | Code alone |
+| JE-006 memo text aimed at AI tools | Reader labels it; code has already rejected the journal |
+| `IN-GST-ITC` unmapped; 2310 *Deferred income* mapped to revenue | Code detects; agent proposes a mapping with evidence; human approves |
+| JE-014 / JE-019 possible duplicate | Code detects; agent compares and proposes which to hold; human decides |
+| Intercompany gap; odd September booking rate | Agent finds the cause and points to rows; code applies policy 5 or flags |
+| UK sub-ledger gaps (both exactly 45,000) | Agent investigates; stays flagged unless a file explains it |
+
+About half the problems need no AI at all.
+
+## 6. Guardrails: untrusted text, privacy, cost
+
+- **Untrusted text.** The investigator never reads free text, only the reader's label. A plain code scan for instruction-like words is a second, AI-free check. Data reaches the model only inside tool results; our rules sit in the system prompt. Even a fully manipulated agent can only propose, and every proposal passes the validator and a human.
+- **Privacy.** The agent sees only the rows for the issue in hand, never a whole trial balance. Personal names (`prepared_by`) are masked. Every request sent to the model is logged, so a client can see exactly what data left. We run our own loop on the Messages API rather than a hosted agent service, because hosted sessions keep their history and are not covered by zero data retention. The engine never needs the AI.
+- **Cost.** The agent runs on exceptions only, so cost grows with the number of problems, not with the size of the ledger. Answers are cached by issue fingerprint. Each issue has a step and token budget; reaching it escalates to a human. The system prompt and tool list stay byte-stable so prompt caching applies.
+- **No assumptions.** Every proposal must cite evidence rows that exist and relate to the issue. Without evidence, the only options are `set_null` with a reason or `escalate_to_human`.
+
+## 7. Repeatability
+
+The outputs are a pure function of four inputs: the data files, `decisions/decisions.json`, `config/settings.toml` and the code. `run_manifest.json` records a SHA-256 fingerprint of each of the four, the result of every gate, and a fingerprint of every output.
+
+| Hazard | Control |
+|---|---|
+| AI answers vary (and Claude Opus 5.5 accepts no temperature setting) | No AI in the engine; a test blocks network access during `run`. AI influence enters only through approved decisions; agent runs are saved and replayable *(planned)* |
+| Floating-point error | Amounts are parsed from text into `Decimal`; the `FloatOperation` trap makes any float mixed into a calculation raise an error |
+| Divisions that never end | One fixed context of 34 significant digits; only reported figures are rounded |
+| Rounding mode not given by the policy | Set in settings: half-up to 2 places (2.345 → 2.35) |
+| Order of files and items | Files are read from an explicit list; every output is sorted by fixed keys |
+| Hidden inputs (date, locale, environment, internet) | None are read |
+| Line endings | This repository has `core.autocrlf=true`. Git stores the CSV files with LF but gave this Windows copy CRLF, so the same values had different bytes on different machines. `.gitattributes` now gives every machine LF; fingerprints read CRLF as LF; outputs are always written as UTF-8 with LF |
+| Timestamps | None in any output file |
+
+Proof, not promise: a test runs the program twice into two empty folders with different Python hash seeds and compares every byte. `verify` *(planned)* compares a fresh run with the committed fingerprints and prints `MATCH`.
+
+## 8. Traceability: how an auditor follows a figure
+
+Every source row has a permanent address. For text files it is the file plus the line number, counting the header as line 1 as a text editor does (`tb_uk.csv:L18`). For JSON it is the file plus a key (`adjustments.json#JE-016`). Every posting the engine creates records what it came from, the rule used, the rate used (with the rate's own address) and any decision applied. The code refuses to create a posting without a source.
+
+Two real examples:
+
+```
+P&L: Staff costs (6100), UK part = 1,625,000.00 GBP
+ └─ mapped by map_uk.csv:L18  (7000 Gross wages → 6100 Staff costs)
+     ├─ tb_uk.csv:L18   7000  CC-OPS    812,500.00
+     └─ tb_uk.csv:L19   7000  CC-SALES  812,500.00
+    (the UK's functional currency is GBP: no translation)
+
+Balance sheet: Cash (1100), US part = 3,890,662.41 GBP
+ └─ 4,875,000.00 USD ÷ 1.2530
+     ├─ tb_us.csv:L2     1100 Cash, debit 4,875,000.00 USD
+     ├─ fx_rates.csv:L6  GBP/USD closing 1.2530
+     └─ rule: group_policies.md, policy 2 (assets at the closing rate)
+    full precision 3,890,662.410215482841…, rounded only when reported
+```
+
+Traces appear as source columns in `consolidated_tb.csv`, as the eliminated rows in `eliminations.csv`, as a link from each statement line to its consolidated TB lines, as file, line and amount in `issues.json`, and as the full tree in `lineage.json` and through `explain` *(planned)*.
+
+Three code checks make the traces trustworthy *(planned)*:
+
+1. **Re-add.** Every figure is recomputed from its source rows and rates alone, at full precision, and must match exactly.
+2. **Completeness.** Every source row ends up in an output, or in `issues.json` with a reason (for example India's April–June rows, or a rejected journal).
+3. **Nothing from nowhere.** Every output figure has at least one source row or approved decision in its tree. The first line of defence is already built: a posting without a source cannot be created.
+
+## 9. Validation and self-correction
+
+Before anything is written, every gate in section 3 must pass. A failed STOP gate ends the run (section 4); a RECORD issue is written to `issues.json` with what the system did. Key figures are also recomputed a second, independent way, described in `VALIDATION.md`. In the full product, the agent's proposals go through the loop in section 5 before a human sees them.
+
+## 10. Prototype scope
+
+**Built (step 1):** settings, money rules, building blocks, fingerprints, deterministic writers, and the `run` command with the inputs-present and inputs-unchanged gates. Tests cover run-twice byte equality, STOP behaviour (no statements, stale files cleared, other files kept), no network access, untouched source files, and the money rules.
+
+**Planned, in order:** loaders and normalisation; mapping and journals; translation; consolidation; statements with all gates plus `explain` and `verify`; then the agent layer (`investigate`, `approve`, replay).
