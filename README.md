@@ -4,7 +4,7 @@ Bundle ID: NWG-D0BC
 
 Consolidates Northwind Inc. (US, USD), Northwind UK Ltd (GBP, 100%) and Northwind India Pvt Ltd (INR, 80% from 1 July 2024) into GBP statements for the year ended 31 December 2024. Every figure is made by code and traces back to source rows.
 
-> **Build status: step 7 of 8.** The run checks and fingerprints every input, reads the three trial balances into one shape (debit = plus, credit = minus), checks that each balances, cuts India's income and expense at 1 July 2024, gives every line a group account, checks the 20 manual journals (posted, rejected or held), translates every line into GBP at the rates in `fx_rates.csv` (no other rates are ever used), consolidates (intercompany, investments, goodwill, non-controlling interest, opening equity, with a subledger check), and builds the statements and control figures, checking them before anything is written. A separate, optional agent layer investigates open issues and proposes decisions for a human. The documents come next. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> **Status: all eight steps built.** The run checks and fingerprints every input, reads the three trial balances into one shape (debit = plus, credit = minus), checks that each balances, cuts India's income and expense at 1 July 2024, gives every line a group account, checks the 20 manual journals (posted, rejected or held), translates every line into GBP at the rates in `fx_rates.csv` (no other rates are ever used), consolidates (intercompany, investments, goodwill, non-controlling interest, opening equity, with a subledger check), and builds the statements and control figures, checking them before anything is written. A separate, optional agent layer investigates open issues and proposes decisions for a human. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The agent layer has passed scripted tests and two short live attempts; a full live run waits for API quota ([VALIDATION.md](VALIDATION.md), section 5).
 
 ## Requirements
 
@@ -61,13 +61,16 @@ GEMINI_API_KEY=...
 OPENROUTER_API_KEY=...
 ```
 
-Use a paid Gemini key for client data: Google's terms say the free tier is used to improve its products. Every request and answer is saved in `agent_runs/runs/` (no key is saved). A saved run is replayed, with no model call, while the inputs, decisions, code and agent settings are unchanged; `investigate --replay` never calls a model, `--fresh` always does, and `--dry-run` only says what would happen.
+Use a paid Gemini key for client data: Google's terms say the free tier is used to improve its products. Every request and answer is saved in `agent_runs/runs/` (no key is saved). A saved run is replayed, with no model call, while the data, decisions and settings are unchanged and the code sends exactly the saved requests; `investigate --replay` never calls a model, `--fresh` always does, and `--dry-run` only says what would happen.
 
 ## Test
 
 ```
 python -m unittest discover -s tests -t . -v
+python validation/hand_check.py
 ```
+
+`hand_check.py` recomputes the control figures from the raw files with its own short code (no engine code) and compares them with `output/`.
 
 ## Where things are
 
@@ -82,3 +85,8 @@ python -m unittest discover -s tests -t . -v
 | `tests/` | Tests |
 | `output/` | Generated files |
 | `docs/ARCHITECTURE.md` | The design |
+| `DECISIONS.md` | The main design decisions, the options and what the AI suggested |
+| `VALIDATION.md` | The checks, the independent recomputation, and the AI's mistakes with the commits that fixed them |
+| `REFLECTION.md` | One page: 3 months against 12 hours, where it breaks at scale, what is underestimated |
+| `validation/` | `hand_check.py`, and the saved record of a live agent attempt |
+| `transcripts/` | The full AI sessions, with only secrets and personal data redacted (see its README) |
