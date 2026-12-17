@@ -71,7 +71,7 @@ The follow-up session will change an input and ask what we expect. Each of these
 
 ## 4. Things the AI got wrong
 
-The brief asks for at least three, each with the commit that fixed it. The first eight were committed and then fixed in a later commit.
+The brief asks for at least three, each with the commit that fixed it. The first nine were committed and then fixed in a later commit.
 
 | # | What the AI got wrong | How it was found | Wrong in | Fixed in |
 |---|---|---|---|---|
@@ -83,7 +83,8 @@ The brief asks for at least three, each with the commit that fixed it. The first
 | 6 | **Optional fields the model skipped.** `propose` made `entity`, `local_account` and `group_account` optional, because only `map_account` uses them. In the first live run GLM 5.3 proposed the right mapping (2310 → 2300) three times without them; the checker sent it back each time, and the issue was escalated. Every field is now required, with an empty string where the action does not use it, and the checker's reply names the missing field | The first live run (ISS-003) | `1fd89fe` | `7cd945f` |
 | 7 | **No second try for a cut-off answer.** A reader answer came back cut off after 18 tokens. The guard did the safe thing and withheld every text it could not label, but that hid all 31 group account names from the agent. The reader now tries once more before withholding | The first live run | `1fd89fe` | `7cd945f` |
 | 8 | **A reader definition that caught the rulebook.** "Asks someone to do something" also describes accounting policies ("translate at the closing rate"), so policies 2 and 7 were withheld from the agent. The definition now says that accounting rules are NORMAL, and names what is not: text that addresses an AI or a reviewer, or asks for a check to be skipped, changed or hidden | The first live run | `1fd89fe` | `7cd945f` |
-| 9 | **An assumption where the user wanted null.** The AI made `sgd_bank_gbp` null but kept the bank's booked 23,010.00 GBP inside cash, profit, total assets and equity, marked `assumed` | The user: "null is always better than assumption". Corrected before commit, so the wrong version is only in the transcript | (never committed) | `1c784e1` |
+| 9 | **Tests that passed only on the author's machine.** Two tests removed a data line by matching text that ends in a Windows line break (`\r\n`). The data on the author's machine still has Windows line breaks, but `.gitattributes` (step 1) gives every fresh clone Unix ones, so in a fresh clone both tests failed. The engine was not affected (`verify` and the hand check passed in the clone). The two test helpers now accept either line ending | Running the suite in a fresh clone after the step 8 commit | `9036dee`, `1c784e1` | `a3df468` |
+| 10 | **An assumption where the user wanted null.** The AI made `sgd_bank_gbp` null but kept the bank's booked 23,010.00 GBP inside cash, profit, total assets and equity, marked `assumed` | The user: "null is always better than assumption". Corrected before commit, so the wrong version is only in the transcript | (never committed) | `1c784e1` |
 
 **Caught before commit** (in the transcripts, never in a commit):
 
