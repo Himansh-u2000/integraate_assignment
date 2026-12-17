@@ -1,8 +1,8 @@
 """decisions/decisions.json: the changes a human has approved.
 
 This file is the only way anything other than the data, the settings and the
-code can change a number. An AI never writes to it; in the full product a human
-adds entries with the `approve` command. Each entry is one action from a short,
+code can change a number. An AI never writes to it: a person adds entries by
+hand or with `python -m northwind approve`. Each entry is one action from a short,
 fixed menu. Unknown actions or fields stop the run, so a typing mistake can never
 be silently ignored.
 
@@ -32,6 +32,7 @@ from .jsonfile import object_keys_ok, read_json
 
 STAGE = "1 load"
 COMMON = ("id", "action", "reason", "approved_by")
+OPTIONAL = ("approved_on", "proposal")  # written by the approve command
 ACTIONS = {
     "map_account": ("entity", "local_account", "group_account"),
     "post_journal": ("journal",),
@@ -74,7 +75,7 @@ def read_decisions(path: Path, log: IssueLog) -> tuple[Decision, ...] | None:
         if action not in ACTIONS:
             problems.append(f"{where}: action {action!r} is not one of {', '.join(ACTIONS)}")
             continue
-        if not object_keys_ok(entry, COMMON + ACTIONS[action], (), where, problems):
+        if not object_keys_ok(entry, COMMON + ACTIONS[action], OPTIONAL, where, problems):
             continue
         if not all(isinstance(value, str) and value.strip() for value in entry.values()):
             problems.append(f"{where}: every value must be non-empty text")

@@ -1,0 +1,48 @@
+# The agent layer (py -m northwind investigate). It looks things up and writes
+# proposals to agent_runs/proposals.json. It cannot change a number: only a
+# decision a human approves (py -m northwind approve) can, on the next run.
+# The engine never reads this file.
+
+[agent]
+# Issue categories the agent works on. Every other issue is settled by code.
+categories = ["mapping_corrected", "journal_held", "possible_repeat_journal", "subledger_difference", "unusual_booking_rate"]
+# Each issue is investigated this many times, separately. If the answers
+# differ, the proposal is marked agent_unsure.
+independent_runs = 2
+# Budgets for one investigation. Reaching one ends it and leaves the issue
+# with a human; it never forces a proposal.
+max_calls = 24            # model calls, the reader's included
+max_output_tokens = 16000 # per call; thinking counts towards it
+token_budget = 400000     # input + output + thinking, all calls together
+max_tries = 3             # proposals the checker may send back
+max_rows = 20             # rows one tool call may return
+# Free text in a data row longer than this is never shown, only its label.
+max_plain_text = 80
+# Fields holding people's names. They become person-1, person-2, ...
+personal_fields = ["prepared_by", "approved_by"]
+timeout_seconds = 300
+# Saved requests and answers: the privacy log, the cache and the replay source.
+runs_dir = "agent_runs"
+
+# The models, tried in this order. The next one is used only when the one
+# before cannot answer; the rest of that investigation then stays on it.
+# API keys are read from the environment variable named here, or from a
+# .env file in the repository folder (never committed).
+
+[[agent.models]]
+provider = "gemini"        # Gemini Interactions API
+model = "gemini-4-hydrogen"
+effort = "high"            # thinking level: low, medium, high or xhigh
+reader_effort = "low"
+api_key_env = "GEMINI_API_KEY"
+
+[[agent.models]]
+provider = "openrouter"
+model = "z-ai/glm-5.3"
+effort = "high"            # GLM 5.3 accepts low, high or max
+reader_effort = "low"
+api_key_env = "OPENROUTER_API_KEY"
+# Use only OpenRouter providers that do not store or train on prompts.
+data_collection = "deny"
+# true = only zero-data-retention endpoints (fewer providers for this model).
+zdr = false

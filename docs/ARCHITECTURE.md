@@ -2,7 +2,7 @@
 
 Bundle ID NWG-D0BC · FY2024 · presentation currency GBP
 
-> **Status: draft.** Written at design time; updated through build step 6 of 8. Anything marked *(planned)* is designed but not built yet. This note goes when the build is complete.
+> **Status: draft.** Written at design time; updated through build step 7 of 8. Anything marked *(planned)* is designed but not built yet. This note goes when the build is complete.
 
 ## 1. The problem and five principles
 
@@ -30,7 +30,7 @@ The arithmetic is easy. The inputs are not. There are three ERP export formats, 
         │ human approves   └──────────────────────┬─────────────────────┘
         │                                         │ open issues
         │                  ┌──────────────────────▼─────────────────────┐
-        └── proposals.json │ AGENT (separate command, planned):          │
+        └── proposals.json │ AGENT (separate command):                   │
                            │ investigator + reader → proposals only      │
                            └─────────────────────────────────────────────┘
 ```
@@ -38,7 +38,7 @@ The arithmetic is easy. The inputs are not. There are three ERP export formats, 
 | Layer | What it is | What it may change |
 |---|---|---|
 | Engine | Plain Python, standard library only, no network | Makes every number |
-| Agent *(planned)* | Two model roles with read-only tools | Nothing. It writes proposals only |
+| Agent | Two model roles with read-only tools | Nothing. It writes proposals only |
 | Human | The accountant | Approves proposals into `decisions/decisions.json` |
 
 The only path from an AI idea to a number runs through a human approval.
@@ -48,8 +48,9 @@ The only path from an AI idea to a number runs through a human approval.
 | `python -m northwind run` | Consolidate and write all outputs (the one command in the README) | No |
 | `python -m northwind verify` | Re-run into an empty folder and compare every output, byte for byte, with the committed one, and each committed file with `run_manifest.json`; prints `MATCH` | No |
 | `python -m northwind explain <figure>` | Print a figure's lineage down to postings, rates, rules and source rows | No |
-| `python -m northwind investigate` *(planned)* | The agent works on open issues and writes `proposals.json`; `--replay` reuses saved runs | Live only |
-| `python -m northwind approve <id>` *(planned)* | Move a proposal into `decisions.json`, stamped with approver and date | No |
+| `python -m northwind investigate` | The agent works on open issues and writes `agent_runs/proposals.json`; a saved run for the same inputs is replayed instead (`--replay`: never call a model) | Only for new investigations |
+| `python -m northwind approve <id> --by <name>` | Re-check one proposal, then add it to `decisions.json`, stamped with approver and date | No |
+| `python -m northwind agent-check` | A small, real test of each model, key and request format | Yes |
 
 ## 3. The engine: stages and gates
 
@@ -102,7 +103,7 @@ With the data as supplied, no STOP should fire: the three trial balances balance
 
 **Trade-offs.** One broken entity blocks the whole group report. During a real month-end close a CFO may want a rough view anyway. The full product would add a separate, clearly labelled *preview* mode, never used for signed statements; the prototype does not have one. And STOP should be rare: if it fired often, problems would have been classified wrongly.
 
-## 5. Agent topology for the full product *(planned)*
+## 5. The agent layer
 
 **Why an agent.** Most human time in a close goes into investigation. Why do the intercompany balances disagree? What is this unmapped account? Are these two journals the same entry? That work is open-ended, needs several look-ups, and cannot be fully specified in advance. That is where an agent earns its place.
 
@@ -112,14 +113,16 @@ With the data as supplied, no STOP should fire: the three trial balances balance
 
 | Part | Kind | Can do |
 |---|---|---|
-| Investigator | LLM (Claude Opus 5.5) with read-only tools: get issue, get rows, search rows, list group accounts, read a policy rule, get a text label | Look things up and call `propose` |
-| Reader | LLM with no tools | Turn free text (memos, descriptions) into one label: `NORMAL`, `LOOKS_LIKE_INSTRUCTION` or `UNCLEAR` |
-| Validator | Code | Check a proposal's format and evidence, apply it to a throwaway copy, re-run the gates |
-| Human | Accountant | Approve or reject; switch decisions off |
+| Investigator | LLM with read-only tools: get issue, get rows, search rows, get journal, list group accounts, read a policy | Look things up and call `propose` |
+| Reader | LLM with no tools | Label free text (memos, descriptions, names) `NORMAL`, `LOOKS_LIKE_INSTRUCTION` or `UNCLEAR` |
+| Checker | Code | Check a proposal's format, fit and evidence; run the whole consolidation with it in a temporary folder |
+| Human | Accountant | Approve (`approve <id> --by <name>`); not approving is rejecting; delete a decision to switch it off |
 
-**A fixed action menu, with pointers instead of numbers.** The agent can only propose `map_account`, `apply_policy_rule`, `hold_journal`, `set_null` or `escalate_to_human`. None of these has an amount field. To fix the intercompany gap it can only say "apply policy 5 (in-transit items) to `intercompany.csv` line 6". The engine reads 10,160 from that row and books it at the closing rate. Tool inputs are schema-enforced by the API (`strict: true`) and checked again by code.
+**Models.** Gemini 4 Hydrogen through the Gemini Interactions API, and GLM 5.3 through OpenRouter as the fallback (`config/agent.toml`). A request goes to the first model; if that service cannot answer (no key, an error after two retries, a blocked or broken answer), the same request goes to the next, and the rest of that investigation stays there. The two services are called over plain HTTPS with the standard library, so the engine still needs nothing installed.
 
-**Self-correction loop.** Propose → the validator checks format and evidence → applies the proposal to a throwaway copy → re-runs every gate → if any gate gets worse, the reason goes back to the agent (at most 3 tries) → otherwise the proposal waits in `proposals.json` for a human. Each issue may be investigated twice, independently; if the two answers differ, the proposal is marked "agent unsure".
+**A fixed action menu, with pointers instead of numbers.** The agent can only propose `map_account`, `hold_journal`, `post_journal`, `keep_flag` or `escalate_to_human`. None of these has an amount field. Policies the engine can apply itself (such as in-transit items at the closing rate) are not on the menu: code already applies them. Tool arguments are checked by code against the schema the model was given.
+
+**Self-correction loop.** Propose → the checker tests format, fit (the action suits the issue's category and changes the account or journal the issue is about) and evidence (each row exists, was shown to the agent, and one is behind the issue) → it adds the proposal to a throwaway copy of the decisions and runs the whole consolidation in a temporary folder → if the run would stop, a passing gate would fail, or the issue would stay exactly as it is, the reasons go back to the agent (at most 3 tries) → otherwise the proposal waits in `agent_runs/proposals.json`, with the changes to the control figures worked out by code. Each issue is investigated twice, separately; if the answers differ, the proposal is marked `agent_unsure`. `approve` re-runs the trial against the current decisions before it writes anything, and copies none of the model's words into `decisions.json`.
 
 **Where the AI earns its place.**
 
@@ -129,17 +132,18 @@ With the data as supplied, no STOP should fire: the three trial balances balance
 | JE-006 memo text aimed at AI tools | Reader labels it; code has already rejected the journal |
 | `IN-GST-ITC` unmapped; 2310 *Deferred income* mapped to revenue | Code detects; agent proposes a mapping with evidence; human approves |
 | JE-014 / JE-019 possible duplicate | Code detects; agent compares and proposes which to hold; human decides |
-| Intercompany gap; odd September booking rate | Agent finds the cause and points to rows; code applies policy 5 or flags |
+| Intercompany gap | Code alone: policy 5, in transit at the closing rate |
+| Odd September booking rate | Agent checks the rows and rates; `keep_flag` or escalate (the files hold no rate for that day) |
 | UK sub-ledger gaps (both exactly 45,000) | Agent investigates; stays flagged unless a file explains it |
 
 About half the problems need no AI at all.
 
 ## 6. Guardrails: untrusted text, privacy, cost
 
-- **Untrusted text.** The investigator never reads free text, only the reader's label. A plain code scan for instruction-like words is a second, AI-free check. Data reaches the model only inside tool results; our rules sit in the system prompt. Even a fully manipulated agent can only propose, and every proposal passes the validator and a human.
-- **Privacy.** The agent sees only the rows for the issue in hand, never a whole trial balance. Personal names (`prepared_by`) are masked. Every request sent to the model is logged, so a client can see exactly what data left. We run our own loop on the Messages API rather than a hosted agent service, because hosted sessions keep their history and are not covered by zero data retention. The engine never needs the AI.
-- **Cost.** The agent runs on exceptions only, so cost grows with the number of problems, not with the size of the ledger. Answers are cached by issue fingerprint. Each issue has a step and token budget; reaching it escalates to a human. The system prompt and tool list stay byte-stable so prompt caching applies.
-- **No assumptions.** Every proposal must cite evidence rows that exist and relate to the issue. Without evidence, the only options are `set_null` with a reason or `escalate_to_human`.
+- **Untrusted text.** Free text from the data reaches the investigator only after two checks: the code scan (the instruction patterns in settings) finds nothing, and the reader labels it `NORMAL`. A row field must also be short (80 characters). Otherwise the agent sees `{"text_withheld": "LOOKS_LIKE_INSTRUCTION", "characters": 186}` (JE-006's memo). The program's own issue messages pass the code scan only: the engine never copies instruction-like data into them. Our rules sit in the system prompt; data comes only in tool results. Even a fully manipulated agent can only propose, and every proposal passes the checker and a human.
+- **Privacy.** The agent sees only the rows it asks for, at most 20 per call, never a whole trial balance. People's names (`prepared_by`) become `person-1`, `person-2`. Every request and answer is saved in `agent_runs/runs/`, so a client can see exactly what data left; no API key is in them. Gemini is called with `store: false` and the whole history in each request, so Google keeps no conversation for later. Google's terms say the free tier of the Gemini API is used to improve its products and the paid tier is not, so client data needs a paid key. OpenRouter is asked to use only providers that do not store or train on prompts (`data_collection: deny`), optionally only zero-retention ones (`zdr`). The engine never needs the AI.
+- **Cost.** The agent runs on exceptions only, so cost grows with the number of problems, not with the size of the ledger. A saved run is reused while its issue's fingerprint (the issue, every input, the decisions, the code, the agent settings) is unchanged, so re-running costs nothing. Each investigation has budgets (24 model calls, 400,000 tokens, 3 proposals sent back); reaching one escalates to a human. The reader runs at low effort. The system prompt and tool list are byte-stable, so the services' prompt caching applies.
+- **No assumptions.** Every proposal must cite rows that exist, were shown to the agent and relate to the issue. Without evidence, the only option is `escalate_to_human`.
 
 ## 7. Repeatability
 
@@ -147,7 +151,7 @@ The outputs are a pure function of four inputs: the data files, `decisions/decis
 
 | Hazard | Control |
 |---|---|
-| AI answers vary (and Claude Opus 5.5 accepts no temperature setting) | No AI in the engine; a test blocks network access during `run`. AI influence enters only through approved decisions; agent runs are saved and replayable *(planned)* |
+| AI answers vary from run to run | No AI in the engine; a test blocks network access during `run`. AI influence enters only through approved decisions. Agent runs are saved and replayed byte for byte (`investigate --replay`); a replay whose requests differ from the saved ones stops |
 | Floating-point error | Amounts are parsed from text into `Decimal`; the `FloatOperation` trap makes any float mixed into a calculation raise an error |
 | Divisions that never end | One fixed context of 34 significant digits; only reported figures are rounded |
 | Rounding mode not given by the policy | Set in settings: half-up to 2 places (2.345 → 2.35) |
@@ -205,4 +209,6 @@ Before anything is written, every gate in section 3 must pass. A failed STOP gat
 
 **Built (step 6):** the statements stage, the remaining outputs (`consolidated_tb.csv`, the three statements, `control_figures_hh.json`, `lineage.json`) and the `explain` and `verify` commands. Each figure is a sum of postings, rounded once; each total shows a `rounding_difference` (the liabilities lines, rounded one by one, come to 0.01 more than their rounded total). The statement layout is in settings, and the run stops if an account is left out. A figure that needs the SGD bank account's closing value is null, with its reason: cash, the 7300 line, profit, retained earnings and the totals that contain them (five control figures). Every other figure is complete, and a separate hand calculation from the raw files agrees with it: revenue 28,301,607.81, total liabilities 10,167,437.86, and, without the SGD account, cash 7,787,215.90, assets 28,552,262.95 and profit 2,832,780.95. Given a GBP/SGD closing rate (tried with 1.7000), every null fills in and the balance sheet balances exactly.
 
-**Planned, in order:** the agent layer (`investigate`, `approve`, replay); then the documents.
+**Built (step 7):** the agent layer (`northwind/agent/`, `config/agent.toml`) and the `investigate`, `approve` and `agent-check` commands, as in sections 5 and 6. It was tested end to end with a scripted stand-in for both services, speaking each wire format: a Gemini outage moved the work to OpenRouter; a proposal citing a row the agent had not looked at, and one trying to post JE-006, were sent back; JE-006's memo and every preparer's name never left the machine; two runs that disagreed were marked `agent_unsure`; budgets and a total outage escalated to a human; a replay rebuilt `proposals.json` byte for byte with no model call, and an edited saved run was refused. Approving two proposals (2310 → 2300, IN-GST-ITC → 1400) passed the trial run each time. The engine's outputs do not change: only `run_manifest.json`, whose code fingerprint now covers the agent's files. The live models have not been run yet: that needs the API keys.
+
+**Planned:** the documents.

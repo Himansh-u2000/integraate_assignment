@@ -4,7 +4,7 @@ Bundle ID: NWG-D0BC
 
 Consolidates Northwind Inc. (US, USD), Northwind UK Ltd (GBP, 100%) and Northwind India Pvt Ltd (INR, 80% from 1 July 2024) into GBP statements for the year ended 31 December 2024. Every figure is made by code and traces back to source rows.
 
-> **Build status: step 6 of 8.** The run checks and fingerprints every input, reads the three trial balances into one shape (debit = plus, credit = minus), checks that each balances, cuts India's income and expense at 1 July 2024, gives every line a group account, checks the 20 manual journals (posted, rejected or held), translates every line into GBP at the rates in `fx_rates.csv` (no other rates are ever used), consolidates (intercompany, investments, goodwill, non-controlling interest, opening equity, with a subledger check), and builds the statements and control figures, checking them before anything is written. The agent layer and the documents come next. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> **Build status: step 7 of 8.** The run checks and fingerprints every input, reads the three trial balances into one shape (debit = plus, credit = minus), checks that each balances, cuts India's income and expense at 1 July 2024, gives every line a group account, checks the 20 manual journals (posted, rejected or held), translates every line into GBP at the rates in `fx_rates.csv` (no other rates are ever used), consolidates (intercompany, investments, goodwill, non-controlling interest, opening equity, with a subledger check), and builds the statements and control figures, checking them before anything is written. A separate, optional agent layer investigates open issues and proposes decisions for a human. The documents come next. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Requirements
 
@@ -42,6 +42,27 @@ python -m northwind verify
 
 `explain` prints a control figure, an account or a posting down to its rates, rules and source rows. `verify` runs everything again into an empty folder and compares each output with the committed one; it prints `MATCH` if they are the same byte for byte.
 
+## The agent layer (optional)
+
+`run`, `explain` and `verify` never use an AI. The agent layer is separate: it investigates the open issues an accountant would look into (a mapping, a held journal, a possible repeat, the subledger gaps, the odd booking rate) and proposes one action from a fixed menu. A proposal changes nothing until a person approves it.
+
+```
+python -m northwind agent-check              # a small, real test of each model and key
+python -m northwind investigate              # writes agent_runs/proposals.json
+python -m northwind approve                  # list the proposals
+python -m northwind approve P-003 --by "Your Name"
+python -m northwind run                      # the next run uses the approved decision
+```
+
+Models (in `config/agent.toml`): Gemini 4 Hydrogen (Gemini Interactions API), with GLM 5.3 through OpenRouter as the fallback. Put the keys in a `.env` file in this folder (it is git-ignored), or in the environment:
+
+```
+GEMINI_API_KEY=...
+OPENROUTER_API_KEY=...
+```
+
+Use a paid Gemini key for client data: Google's terms say the free tier is used to improve its products. Every request and answer is saved in `agent_runs/runs/` (no key is saved). A saved run is replayed, with no model call, while the inputs, decisions, code and agent settings are unchanged; `investigate --replay` never calls a model, `--fresh` always does, and `--dry-run` only says what would happen.
+
 ## Test
 
 ```
@@ -54,8 +75,10 @@ python -m unittest discover -s tests -t . -v
 |---|---|
 | `Integraate_Assignment/` | The original data bundle. Never edited. |
 | `config/settings.toml` | Precision, rounding, financial year, input file list, group account roles, the investment accounts, the intercompany and subledger settings, the two emailed assumptions (each can be switched off), and where each account appears in the statements |
-| `decisions/decisions.json` | Human-approved fixes: `map_account`, `post_journal`, `hold_journal` (empty so far; format in `northwind/load/decisions_file.py`) |
-| `northwind/` | The engine |
+| `decisions/decisions.json` | Human-approved fixes: `map_account`, `post_journal`, `hold_journal` (empty so far; format in `northwind/load/decisions_file.py`). `approve` adds to it |
+| `config/agent.toml` | The agent layer: models in fallback order, budgets, which issues it works on, privacy settings |
+| `agent_runs/` | `proposals.json`, and every request and answer of each investigation (written by `investigate`) |
+| `northwind/` | The engine; `northwind/agent/` is the agent layer |
 | `tests/` | Tests |
 | `output/` | Generated files |
 | `docs/ARCHITECTURE.md` | The design |
