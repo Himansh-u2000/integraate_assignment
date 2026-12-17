@@ -211,9 +211,9 @@ class Checker:
             wanted = key in FIELDS[action]
             value = args.get(key)
             if wanted and (not isinstance(value, str) or not value.strip()):
-                reasons.append(f"{action} needs {key}")
+                reasons.append(f'{action} needs the field "{key}" filled in (it was {"missing" if value is None else "empty"})')
             elif not wanted and value not in (None, ""):
-                reasons.append(f"{action} does not take {key}; leave it out")
+                reasons.append(f'{action} does not use "{key}"; give it as an empty string')
         cause = args.get("cause")
         if not isinstance(cause, str) or not cause.strip() or len(cause) > MAX_CAUSE:
             reasons.append(f"cause must be text of 1 to {MAX_CAUSE} characters")

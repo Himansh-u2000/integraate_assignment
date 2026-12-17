@@ -65,8 +65,16 @@ def build_context(settings: Settings, config: AgentConfig) -> Context:
 
 
 def issue_fingerprint(inputs: dict, config: AgentConfig, issue: dict) -> str:
-    """Changes when the issue, any input, the decisions, the code or the agent settings change."""
-    document = {"issue": issue, "inputs": inputs, "agent_settings": config.fingerprint}
+    """Names the saved run of one issue.
+
+    It changes when the issue, the data, the decisions, the settings or the agent
+    settings change. The code is left out on purpose: a replay runs the current
+    code and must send every request exactly as saved (ReplayTransport), so a
+    code change that matters to the agent is caught there, and one that does
+    not (a report format, say) does not throw away a paid-for investigation.
+    """
+    document = {"issue": issue, "inputs": {k: v for k, v in inputs.items() if k != "code"},
+                "agent_settings": config.fingerprint}
     return hashlib.sha256(canonical(document).encode("utf-8")).hexdigest()
 
 
@@ -180,7 +188,7 @@ def _check_proposal(ctx: Context, issue: dict, args: dict | None, seen: set) -> 
 # --- one issue: replay the saved run, or investigate ---------------------------------
 
 
-def investigate_issue(ctx: Context, issue: dict, mode: str) -> dict:
+def investigate_issue(ctx: Context, issue: dict, mode: str, progress=None) -> dict:
     config = ctx.config
     fingerprint = issue_fingerprint(ctx.baseline.inputs, config, issue)
     path = config.runs_dir / RUNS_FOLDER / f"{issue['id']}-{fingerprint[:12]}.json"
@@ -196,7 +204,11 @@ def investigate_issue(ctx: Context, issue: dict, mode: str) -> dict:
             note = f"the saved run no longer matched ({exc}), so it was investigated again"
     if mode in (REPLAY, SAVED_ONLY):
         return _not_investigated(issue, "no saved run for the current inputs")
-    runs = [investigate_once(ctx, issue, LiveTransport()) for _ in range(config.independent_runs)]
+    runs = []
+    for n in range(config.independent_runs):
+        if progress:
+            progress(f"    independent run {n + 1} of {config.independent_runs}")
+        runs.append(investigate_once(ctx, issue, LiveTransport(progress)))
     path.parent.mkdir(parents=True, exist_ok=True)
     document = {"version": 1, "issue": issue["id"], "category": issue["category"], "issue_fingerprint": fingerprint,
                 "note": "Every request sent to a model service and its answer, exactly. No API key is in here.",
@@ -264,7 +276,7 @@ def investigate(settings: Settings, config: AgentConfig, selected: list[str], mo
     for issue in eligible:
         issue_mode = mode if not selected or issue["id"] in selected else SAVED_ONLY
         progress(f"  {issue['id']} {issue['category']}: " + ("investigating..." if issue_mode in (AUTO, FRESH) else "checking saved run..."))
-        entry = investigate_issue(ctx, issue, issue_mode)
+        entry = investigate_issue(ctx, issue, issue_mode, progress)
         (proposals if "id" in entry else skipped).append(entry)
     sources = {p["id"]: p.pop("_source") for p in proposals}
     document = {"version": 1, "note": PROPOSALS_NOTE, "inputs": ctx.baseline.inputs,

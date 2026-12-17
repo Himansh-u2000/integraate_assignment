@@ -23,10 +23,10 @@ PROPOSE = {
         "type": "object",
         "properties": {
             "action": {"type": "string", "enum": list(ACTIONS)},
-            "entity": {"type": "string", "description": "map_account only: US, UK or IN"},
-            "local_account": {"type": "string", "description": "map_account only: the entity's own account code"},
-            "group_account": {"type": "string", "description": "map_account only: a code from list_group_accounts"},
-            "journal": {"type": "string", "description": "hold_journal and post_journal only, like JE-019"},
+            "entity": {"type": "string", "description": "map_account: US, UK or IN. Otherwise an empty string"},
+            "local_account": {"type": "string", "description": "map_account: the entity's own account code. Otherwise an empty string"},
+            "group_account": {"type": "string", "description": "map_account: a code from list_group_accounts. Otherwise an empty string"},
+            "journal": {"type": "string", "description": "hold_journal and post_journal: like JE-019. Otherwise an empty string"},
             "cause": {"type": "string", "description": "What you found and why this action fits, in plain English (at most 1000 characters)"},
             "evidence": {
                 "type": "array",
@@ -40,7 +40,7 @@ PROPOSE = {
             },
             "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
         },
-        "required": ["action", "cause", "evidence", "confidence"],
+        "required": ["action", "entity", "local_account", "group_account", "journal", "cause", "evidence", "confidence"],
     },
 }
 

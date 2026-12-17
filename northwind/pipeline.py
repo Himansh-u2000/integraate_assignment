@@ -112,7 +112,8 @@ def run(settings: Settings) -> RunResult:
 
     written: list[Path] = []
     output_fingerprints: dict[str, str] = {}
-    documents = {ISSUES_FILE: encode_json(_issues_document(status, stopped_at, log))}
+    with decimal.localcontext(rules.context()):
+        documents = {ISSUES_FILE: encode_json(_issues_document(status, stopped_at, log, rules))}
     if status == COMPLETE:
         with decimal.localcontext(rules.context()):
             entity_ids = [e.id for e in inputs.entities]
@@ -196,12 +197,24 @@ def _gate_inputs_unchanged(settings: Settings, start: _Fingerprints, log: IssueL
     )
 
 
-def _issues_document(status: str, stopped_at: str | None, log: IssueLog) -> dict:
+def _issues_document(status: str, stopped_at: str | None, log: IssueLog, rules: MoneyRules) -> dict:
+    issues = []
+    for issue in log.issues:
+        doc = issue.to_json()
+        # An amount the engine worked out (not read from a file) can have more
+        # than 2 places. Show it rounded, like every reported figure, and keep
+        # the exact value next to it only when the two differ.
+        if issue.amount is not None and rules.report(issue.amount) != issue.amount:
+            items = list(doc.items())
+            at = list(doc).index("amount")
+            items[at:at + 1] = [("amount", rules.report(issue.amount)), ("amount_full", issue.amount)]
+            doc = dict(items)
+        issues.append(doc)
     return {
         "run_status": status,
         "stopped_at": stopped_at,
         "issue_count": len(log.issues),
-        "issues": [issue.to_json() for issue in log.issues],
+        "issues": issues,
     }
 
 

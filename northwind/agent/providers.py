@@ -20,7 +20,8 @@ from ..settings import REPO_ROOT
 from .config import ModelChoice
 
 RETRY_STATUS = {408, 429, 500, 502, 503, 504, 524, 529}
-ATTEMPTS = 3  # one try and two retries for errors that may pass
+ATTEMPTS = 4  # one try and three retries for errors that may pass
+WAITS = (2, 5, 15)  # seconds before each retry: a short network or DNS blip passes
 
 
 class ProviderError(Exception):
@@ -89,7 +90,7 @@ def api_key(name: str) -> str | None:
 def post_json(url: str, headers: dict[str, str], body: dict, timeout: int) -> dict:
     data = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     for attempt in range(ATTEMPTS):
-        wait = 2 ** (attempt + 1)
+        wait = WAITS[min(attempt, len(WAITS) - 1)]
         request = urllib.request.Request(url, data=data, method="POST",
                                          headers={**headers, "Content-Type": "application/json"})
         try:
@@ -131,7 +132,7 @@ class _Service:
     def __init__(self, choice: ModelChoice, max_output_tokens: int, timeout: int) -> None:
         self.choice = choice
         self.model = choice.model
-        self.max_output_tokens = max_output_tokens
+        self.max_output_tokens = choice.max_output_tokens or max_output_tokens
         self.timeout = timeout
 
     @property

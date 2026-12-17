@@ -81,13 +81,18 @@ class TextGuard:
     def _ask(self, chunk: list[str]) -> list[str]:
         conv = Conversation(prompts.READER)
         conv.add_user(json.dumps({"texts": chunk}, ensure_ascii=False))
-        try:
-            turn = self.client.complete(conv, (), purpose="reader", json_schema=READER_SCHEMA)
-        except ReplayMismatch:
-            raise
-        except AgentError:  # no model, or the budget is spent: nothing unchecked is shown
-            return ["NOT_CHECKED"] * len(chunk)
-        return parse_labels(turn.text, len(chunk)) or ["UNCLEAR"] * len(chunk)
+        # A service can cut an answer short; one more try, then nothing unlabelled is shown.
+        for _ in range(2):
+            try:
+                turn = self.client.complete(conv, (), purpose="reader", json_schema=READER_SCHEMA)
+            except ReplayMismatch:
+                raise
+            except AgentError:  # no model, or the budget is spent: nothing unchecked is shown
+                return ["NOT_CHECKED"] * len(chunk)
+            labels = parse_labels(turn.text, len(chunk))
+            if labels:
+                return labels
+        return ["UNCLEAR"] * len(chunk)
 
     def _replace(self, value):
         if isinstance(value, Text):

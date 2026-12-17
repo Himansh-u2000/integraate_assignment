@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import copy
 import json
+import time
 
 from .config import AgentConfig
 from .providers import Conversation, ProviderError, Turn, make_service
@@ -55,8 +56,24 @@ class Budget:
 class LiveTransport:
     live = True
 
+    def __init__(self, report=None) -> None:
+        self.report = report  # prints one line per model call, so a slow run can be followed
+        self.calls = 0
+
     def send(self, service, body: dict) -> dict:
-        return service.send(body)
+        self.calls += 1
+        start = time.monotonic()
+        try:
+            answer = service.send(body)
+        except ProviderError as exc:
+            self._say(f"call {self.calls}: {service.choice.label} failed after {time.monotonic() - start:.0f} s ({exc.kind})")
+            raise
+        self._say(f"call {self.calls}: {service.choice.label} answered in {time.monotonic() - start:.0f} s")
+        return answer
+
+    def _say(self, text: str) -> None:
+        if self.report:
+            self.report(f"      {text}")
 
     def finished(self) -> bool:
         return True

@@ -33,6 +33,7 @@ class ModelChoice:
     api_key_env: str
     data_collection: str  # openrouter only: "deny" = providers that do not store or train on prompts
     zdr: bool  # openrouter only: zero-data-retention endpoints only
+    max_output_tokens: int | None  # this model only; None = the [agent] value
 
     @property
     def label(self) -> str:
@@ -110,7 +111,7 @@ def _models(entries: object) -> tuple[ModelChoice, ...]:
         provider = entry.get("provider")
         if provider not in EFFORTS:
             raise AgentConfigError(f"{where}: provider must be one of {', '.join(EFFORTS)}")
-        allowed = {"provider", "model", "effort", "reader_effort", "api_key_env"}
+        allowed = {"provider", "model", "effort", "reader_effort", "api_key_env", "max_output_tokens"}
         if provider == "openrouter":
             allowed |= {"data_collection", "zdr"}
         unknown = sorted(set(entry) - allowed)
@@ -128,6 +129,9 @@ def _models(entries: object) -> tuple[ModelChoice, ...]:
         zdr = entry.get("zdr", False)
         if not isinstance(zdr, bool):
             raise AgentConfigError(f"{where}: zdr must be true or false")
+        limit = entry.get("max_output_tokens")
+        if limit is not None and (isinstance(limit, bool) or not isinstance(limit, int) or not 256 <= limit <= 200000):
+            raise AgentConfigError(f"{where}: max_output_tokens must be a whole number from 256 to 200000")
         models.append(ModelChoice(provider, entry["model"], entry["effort"], entry["reader_effort"],
-                                  entry["api_key_env"], data_collection, zdr))
+                                  entry["api_key_env"], data_collection, zdr, limit))
     return tuple(models)

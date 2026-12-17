@@ -42,6 +42,9 @@ model = "z-ai/glm-5.3"
 effort = "high"            # GLM 5.3 accepts low, high or max
 reader_effort = "low"
 api_key_env = "OPENROUTER_API_KEY"
+# OpenRouter reserves credit for the most a request may write: a lower
+# limit than the [agent] one keeps a small credit balance usable.
+max_output_tokens = 8000
 # Use only OpenRouter providers that do not store or train on prompts.
 data_collection = "deny"
 # true = only zero-data-retention endpoints (fewer providers for this model).

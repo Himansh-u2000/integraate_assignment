@@ -110,7 +110,7 @@ def _agent_command(args: argparse.Namespace, settings: Settings) -> int:
             return 0
         mode = investigator.REPLAY if args.replay else investigator.FRESH if args.fresh else investigator.AUTO
         print("Investigating (proposals only: nothing here changes a figure)")
-        document, sources = investigator.investigate(settings, config, args.issues, mode)
+        document, sources = investigator.investigate(settings, config, args.issues, mode, progress=lambda line: print(line, flush=True))
     except (AgentError, approve.ApproveError) as exc:
         print(f"{args.command}: {exc}", file=sys.stderr)
         return 1
