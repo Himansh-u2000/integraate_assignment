@@ -56,6 +56,8 @@ def run_changed(test, changes=(), **setting_changes):
         for file_name, old, new in changes:
             path = data / file_name
             text = path.read_bytes().decode("utf-8")
+            if "\r\n" not in text:  # a fresh clone has LF line endings (.gitattributes); the original files have CRLF
+                old, new = old.replace("\r\n", "\n"), new.replace("\r\n", "\n")
             test.assertEqual(text.count(old), 1, f"{old!r} should appear once in {file_name}")
             path.write_bytes(text.replace(old, new).encode("utf-8"))
         decisions_file = Path(tmp, "decisions.json")
