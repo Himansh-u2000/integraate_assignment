@@ -21,7 +21,7 @@
     },
     "decisions_file": "5cb0ed1eef52326df32148aa18aa29f01b3421bc94dd0597c2f3beca2a53b99f",
     "settings_file": "99fe371e791838d74d1616a1b8ada6bd1b11b063bf42d57b44b261e927e68b6c",
-    "code": "ddcfb4a624ebe8398441e01bbca6aece44ab03124360464ead155af12ca0d086"
+    "code": "c4eaf2b63dc25afbaf78e837b48c49af1c2eed7a5614752993e2bc2e28bfdfbb"
   },
   "gates": [
     {
@@ -140,8 +140,10 @@
       "stage": "5 translate",
       "gate": "every_line_translated",
       "result": "PASS",
-      "detail": "112 postings (33 GBP, 1 assumed equal to UK share capital, 15 average 2024-01-01 to 2024-12-31, 14 average 2024-07-01 to 2024-12-31, 32 closing 2024-12-31, 1 historical, 1 historical cost, 1 opening carrying amount, 4 policy 3, 10 spot at acquisition 2024-07-01); 2 without a GBP amount",
-      "not_checked": []
+      "detail": "112 postings (33 GBP, 1 assumed equal to UK share capital, 15 average 2024-01-01 to 2024-12-31, 14 average 2024-07-01 to 2024-12-31, 32 closing 2024-12-31, 1 historical, 1 historical cost, 1 opening carrying amount, 4 policy 3, 10 spot at acquisition 2024-07-01); 2 without a GBP amount (see issues.json)",
+      "not_checked": [
+        "GBP amount of 2 UK posting(s)"
+      ]
     },
     {
       "stage": "5 translate",
@@ -245,8 +247,13 @@
       "stage": "7 statements",
       "gate": "equity_rolls_forward",
       "result": "PASS",
-      "detail": "opening equals prior_year_group.csv (share_capital, retained_earnings, translation_reserve, non_controlling_interest); profit, other comprehensive income and the acquisition carry it to the closing balance sheet; profit agrees with the profit and loss",
-      "not_checked": []
+      "detail": "opening equals prior_year_group.csv (share_capital, retained_earnings, translation_reserve, non_controlling_interest); every comparison with numbers on both sides agrees; null on both sides, so not compared: profit in the changes in equity and in the profit and loss, the owners' profit, closing retained_earnings and the balance sheet, closing equity and the balance sheet (see issues.json)",
+      "not_checked": [
+        "profit in the changes in equity and in the profit and loss",
+        "the owners' profit",
+        "closing retained_earnings and the balance sheet",
+        "closing equity and the balance sheet"
+      ]
     },
     {
       "stage": "7 statements",
@@ -282,7 +289,7 @@
     }
   ],
   "outputs": {
-    "balance_sheet.json": "627483a8bbdefb60bf84eab687232f4128d01443a95116383ab5148a669319b4",
+    "balance_sheet.json": "01ba08dc3bc4ed3a2e8491172b711dfa38ea9b5345259b35281cfd5bd862c640",
     "changes_in_equity.json": "d175c6dcf538a91fab1f5173111f5f4f7fd836bcdecb03c69a5897c312c6642c",
     "consolidated_tb.csv": "90557e7cac959e3fccc1e0a0981b53cf92065aae275d237ebacde6b553416b5d",
     "control_figures_hh.json": "51729a9779aee5fb71bd0e8d4d1d1fc7ed8f59e11d2c567d12ba40edf847c211",

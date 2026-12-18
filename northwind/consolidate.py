@@ -162,17 +162,19 @@ class _Consolidator:
             detail=f"{len(invoices)} invoices read" if failed == 0 else f"{failed} problem(s) in {self.settings.intercompany_file}",
         )
         stops = self.log.stop_count()
-        details = []
+        details, not_checked = [], []
         for a, b in sorted({tuple(sorted((i.entity, i.counterparty))) for i in invoices}):
-            detail = self._intercompany_pair(a, b, [i for i in invoices if {i.entity, i.counterparty} == {a, b}])
+            detail, unchecked = self._intercompany_pair(a, b, [i for i in invoices if {i.entity, i.counterparty} == {a, b}])
             if detail:
                 details.append(detail)
+            not_checked += unchecked
         failed = self.log.stop_count() - stops
         self.log.gate(
             stage=STAGE,
             name="intercompany_reconciled",
             passed=failed == 0,
             detail="; ".join(details) or "no intercompany invoices" if failed == 0 else f"{failed} problem(s)",
+            not_checked=not_checked,
         )
 
     def _read_invoices(self) -> list[Invoice]:
@@ -220,7 +222,9 @@ class _Consolidator:
             invoices.append(Invoice(entity.id, counterparty.id, doc_ref, doc_date, doc_currency, amounts[0], booked_currency, amounts[1], row.ref))
         return invoices
 
-    def _intercompany_pair(self, a: str, b: str, invoices: list[Invoice]) -> str:
+    def _intercompany_pair(self, a: str, b: str, invoices: list[Invoice]) -> tuple[str, list[str]]:
+        """Eliminate one pair's intercompany items. Returns the gate detail, and
+        what could not be checked because a difference is null."""
         receivable, payable = self.account("intercompany_receivable"), self.account("intercompany_payable")
         income, expense = self.account("intercompany_income"), self.account("intercompany_expense")
 
@@ -248,7 +252,7 @@ class _Consolidator:
                 message=f"{self.settings.intercompany_file} does not add up to the intercompany income and expense in the books "
                 f"of {a} and {b} ({totals}), so it cannot be used to eliminate them.",
             )
-            return ""
+            return "", []
         (seller,), (buyer,) = sellers, buyers
         sold = {i.doc_ref: i for i in own(seller)}
         bought = {i.doc_ref: i for i in own(buyer)}
@@ -380,11 +384,23 @@ class _Consolidator:
         self.reconciliations.append(Reconciliation(seller, buyer, "income and expense", seller_pl, buyer_pl, tuple(pl_causes), left, note))
 
         matched = len(sold.keys() & bought.keys())
-        return (
+        # A null difference means the elimination could not be checked: say so.
+        unchecked = []
+        if gap is None or blocked:
+            unchecked.append(f"{seller}/{buyer} intercompany balances")
+        if remainder is None:
+            unchecked.append(f"{seller}/{buyer} intercompany income and expense")
+        detail = (
             f"{seller}/{buyer}: {matched} invoices matched, {len(in_transit)} in transit"
             + (f" ({', '.join(s.doc_ref for s in in_transit)})" if in_transit else "")
-            + (f", {len(unexplained)} unexplained (null)" if unexplained else ", balances and income/expense eliminated")
+            + (f", {len(unexplained)} unexplained (null)" if unexplained else "")
         )
+        if unchecked:
+            detail += "; the difference left after eliminating " + " and ".join(
+                u.removeprefix(f"{seller}/{buyer} intercompany ") for u in unchecked) + " is null, so not checked (see issues.json)"
+        else:
+            detail += ", balances and income/expense eliminated"
+        return detail, unchecked
 
     def _check_booking_rates(self, invoices: list[Invoice]) -> None:
         """Flag a booking rate outside every rate fx_rates.csv gives for that pair.
@@ -481,7 +497,7 @@ class _Consolidator:
 
     def investments(self) -> None:
         stops = self.log.stop_count()
-        details = []
+        details, not_checked = [], []
         for sub_id, account in self.settings.investments:
             sub = self.entities.get(sub_id)
             if sub is None or sub.is_parent:
@@ -492,18 +508,19 @@ class _Consolidator:
                 self.log.stop_issue(stage=STAGE, category="investment_missing", message=f"{self.parent.id} has no balance on {account}, its investment in {sub_id}.")
                 continue
             if sub_id in self.books.acquired_in_year:
-                details.append(self._acquired_in_year(sub, invested, self.books.acquired_in_year[sub_id]))
+                details.append(self._acquired_in_year(sub, invested, self.books.acquired_in_year[sub_id], not_checked))
             else:
-                details.append(self._held_at_start(sub, invested))
+                details.append(self._held_at_start(sub, invested, not_checked))
         failed = self.log.stop_count() - stops
         self.log.gate(
             stage=STAGE,
             name="investments_eliminated",
             passed=failed == 0,
             detail="; ".join(details) if failed == 0 else f"{failed} problem(s)",
+            not_checked=not_checked,
         )
 
-    def _held_at_start(self, sub: Entity, invested: list[Posting]) -> str:
+    def _held_at_start(self, sub: Entity, invested: list[Posting], not_checked: list[str]) -> str:
         capital_code = self.account("share_capital")
         capital = [p for p in self.postings if p.entity == sub.id and p.group_account == capital_code and p.kind == "tb"]
         cost, capital_total = _sum(invested), _sum(capital)
@@ -533,11 +550,14 @@ class _Consolidator:
                 refs=tuple(p.id for p in invested) + (f"{entry_id}/3",),
             )
             self._add_entry(entry_id, f"Eliminate the investment in {sub.id}", lines, OPENING)
+            if gap is None:
+                not_checked.append(f"{sub.id} investment against its share capital")
+                return f"{sub.id}: investment against share capital not checked, an amount is null (goodwill null)"
             return f"{sub.id}: goodwill unknown (null)"
         self._add_entry(entry_id, f"Eliminate the investment in {sub.id}", lines, OPENING)
         return f"{sub.id}: investment {_show2(cost)} against share capital, no goodwill"
 
-    def _acquired_in_year(self, sub: Entity, invested: list[Posting], note: AcquisitionNote) -> str:
+    def _acquired_in_year(self, sub: Entity, invested: list[Posting], note: AcquisitionNote, not_checked: list[str]) -> str:
         bought = [
             p for p in self.postings
             if p.entity == sub.id and p.kind in ("tb", "journal")
@@ -612,8 +632,25 @@ class _Consolidator:
         known = [p.amount_gbp for p in lines]
         residual = None if any(x is None for x in known) else -sum(known, ZERO)
         exact_cost = note.consideration.value * parent_spot.value / spot.value if spot and parent_spot else None
-        if exact_cost is None or residual is None or abs(cost_local - exact_cost) > HALF_CENT:
-            if exact_cost is not None:
+        agrees = exact_cost is not None and abs(cost_local - exact_cost) <= HALF_CENT
+        if not agrees or residual is None:
+            if exact_cost is None:
+                # A rate is missing (its issue is recorded above), so the check cannot be made.
+                not_checked.append(f"{sub.id} investment against the acquisition note")
+                outcome = "investment against the acquisition note not checked, a rate is missing (null difference)"
+            elif agrees:
+                # The investment agrees with the note, but a GBP amount in the entry is null.
+                outcome = "investment agrees with the note; the rounding difference is null"
+                self.log.record(
+                    stage=STAGE,
+                    category="investment_rounding_unknown",
+                    message=f"{self.parent.id}'s investment in {sub.id} agrees with {note.consideration.ref}, but a GBP amount "
+                    "in the acquisition entry is null, so the rounding difference is null too.",
+                    action=Action.BLOCKED,
+                    refs=(f"{entry_id}/{n + 4}",),
+                )
+            else:
+                outcome = "investment does not agree with the note (null difference)"
                 self.log.record(
                     stage=STAGE,
                     category="investment_disagrees_with_note",
@@ -630,7 +667,7 @@ class _Consolidator:
                                     tuple(p.id for p in invested) + note_refs))
             self._add_entry(entry_id, f"Eliminate the investment in {sub.id} at acquisition", lines, ACQUISITION)
             self.goodwill[sub.id] = (goodwill_local, goodwill_gbp, note_refs + (f"{entry_id}/{n + 3}",))
-            return f"{sub.id}: investment does not agree with the note (null difference)"
+            return f"{sub.id}: {outcome}"
         if residual != ZERO:
             lines.append(self._post(
                 f"{entry_id}/{n + 4}", "elimination", GROUP, self.fx, self.gbp, residual,
@@ -646,7 +683,7 @@ class _Consolidator:
 
     def goodwill_and_nci(self) -> None:
         stops = self.log.stop_count()
-        details = []
+        details, not_checked = [], []
         reserve, nci_account = self.account("translation_reserve"), self.account("non_controlling_interest")
         for sub_id, (local, at_acquisition, refs) in sorted(self.goodwill.items()):
             sub = self.entities[sub_id]
@@ -678,6 +715,8 @@ class _Consolidator:
                     refs=(f"{entry_id}/1", f"{entry_id}/2"),
                 )
             details.append(f"goodwill {sub_id} {_show2(at_closing) if at_closing is not None else 'null'} at closing")
+            if at_closing is None:
+                not_checked.append(f"{sub_id} goodwill at closing")
 
         for sub in self.inputs.entities:
             if sub.is_parent or sub.ownership_pct >= 100:
@@ -744,8 +783,13 @@ class _Consolidator:
                 )
             details.append(f"NCI {sub.id}: profit share {_show2(share) if share is not None else 'null'}, "
                            f"translation share {_show2(td_share) if td_share is not None else 'null'}")
+            if share is None:
+                not_checked.append(f"{sub.id} non-controlling interest's share of profit")
+            if td_share is None:
+                not_checked.append(f"{sub.id} non-controlling interest's share of the translation difference")
         failed = self.log.stop_count() - stops
-        self.log.gate(stage=STAGE, name="goodwill_and_nci", passed=failed == 0, detail="; ".join(details) or "nothing to do")
+        self.log.gate(stage=STAGE, name="goodwill_and_nci", passed=failed == 0, detail="; ".join(details) or "nothing to do",
+                      not_checked=not_checked)
 
     # --- opening equity ----------------------------------------------------------
 
@@ -875,20 +919,22 @@ class _Consolidator:
     def final_checks(self) -> None:
         tolerance = self.settings.recheck_tolerance
         stops = self.log.stop_count()
-        with_nulls = 0
+        with_nulls: list[str] = []  # entries that cannot be added up, so are not checked
         for entry in self.entries:
             amounts = [p.amount_gbp for p in entry.postings]
             if any(a is None for a in amounts):
-                with_nulls += 1
+                with_nulls.append(entry.id)
                 continue
             total = sum(amounts, ZERO)
             if total != ZERO:
                 self.log.stop_issue(stage=STAGE, category="entry_does_not_balance", message=f"Entry {entry.id} adds up to {total}, not zero.", amount=total, currency=self.gbp)
         failed = self.log.stop_count() - stops
         self.log.gate(stage=STAGE, name="entries_balance", passed=failed == 0,
-                      detail=f"{len(self.entries)} entries, each adds up to zero"
-                      + (f" ({with_nulls} contain null amounts, see issues.json)" if with_nulls else "")
-                      if failed == 0 else f"{failed} entry(ies) out of balance")
+                      detail=(f"{len(self.entries)} entries, each adds up to zero" if not with_nulls else
+                              f"{len(self.entries) - len(with_nulls)} of {len(self.entries)} entries add up to zero; "
+                              f"not checked, they hold null amounts (see issues.json): {', '.join(with_nulls)}")
+                      if failed == 0 else f"{failed} entry(ies) out of balance",
+                      not_checked=with_nulls)
 
         # Accounts that must be empty after consolidation.
         stops = self.log.stop_count()
@@ -922,7 +968,9 @@ class _Consolidator:
         for sub_id in self.books.acquired_in_year:
             pre = [p for p in self.postings if p.entity == sub_id and p.pre_acquisition]
             total = _sum(pre)
-            if total is not None and abs(total) > tolerance:
+            if total is None:
+                unknown.append(f"{sub_id} results before acquisition")
+            elif abs(total) > tolerance:
                 self.log.stop_issue(stage=STAGE, category="account_not_cleared",
                                     message=f"{sub_id}'s results before acquisition still add up to {total} GBP after consolidation.",
                                     amount=total, currency=self.gbp)

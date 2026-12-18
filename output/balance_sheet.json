@@ -233,5 +233,5 @@
       "reason": "Cannot be worked out from the inputs: it includes tb_uk.csv:L3/revalue-fx, which is null. Nothing is put in its place. See ISS-010 in issues.json."
     }
   },
-  "check": "total_assets - total_liabilities_and_equity = 0 at full precision (gate balance_sheet_balances in run_manifest.json)"
+  "check": "a total is null, but its null postings offset each other and every known amount balances, so assets = liabilities + equity whatever the null amounts are (gate balance_sheet_balances in run_manifest.json)"
 }

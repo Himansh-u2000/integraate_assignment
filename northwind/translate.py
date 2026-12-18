@@ -91,6 +91,9 @@ def translate(
     if len(postings) - len(revaluations) != len(ledger.lines):
         log.stop_issue(stage=STAGE, category="lines_not_translated", message="not every ledger line has exactly one translated posting.")
     nulls = [p for p in postings if p.amount_gbp is None]
+    nulls_by_entity: dict[str, int] = defaultdict(int)
+    for p in nulls:
+        nulls_by_entity[p.entity] += 1
     failed = log.stop_count() - stops
     rules = defaultdict(int)
     for p in postings:
@@ -101,9 +104,10 @@ def translate(
         passed=failed == 0,
         detail=f"{len(postings)} postings ("
         + ", ".join(f"{n} {k}" for k, n in sorted(rules.items()))
-        + f"); {len(nulls)} without a GBP amount"
+        + f"); {len(nulls)} without a GBP amount" + (" (see issues.json)" if nulls else "")
         if failed == 0
         else f"{failed} line(s) cannot be translated",
+        not_checked=[f"GBP amount of {n} {entity} posting(s)" for entity, n in sorted(nulls_by_entity.items())],
     )
 
     # 3. Translation differences, and the recheck by formula.
@@ -152,6 +156,9 @@ def translate(
             continue
         by_formula = t.difference_by_formula(entity, own)
         if by_formula is None:
+            details.append(f"{entity.id} {_show2(abs(amount))} {'gain' if amount < 0 else 'loss'} line by line, "
+                           "not rechecked by formula (a rate the formula needs is missing)")
+            unknown_differences.append(f"{entity.id} translation difference by formula")
             continue
         gap = amount - by_formula
         if abs(gap) > settings.recheck_tolerance:

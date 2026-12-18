@@ -83,7 +83,9 @@ def verify(settings: Settings) -> tuple[bool, list[str]]:
     with tempfile.TemporaryDirectory() as tmp:
         result = pipeline.run(replace(settings, output_dir=Path(tmp)))
         fresh = {p.name: p for p in Path(tmp).iterdir() if p.is_file()}
-        report.append(f"fresh run: {result.status}, {sum(1 for g in result.gates if g.result == 'PASS')} of {len(result.gates)} gates passed")
+        partial = sum(1 for g in result.gates if g.result == 'PASS' and g.not_checked)
+        report.append(f"fresh run: {result.status}, {sum(1 for g in result.gates if g.result == 'PASS')} of {len(result.gates)} gates passed"
+                      + (f"; {partial} of them could not check everything (see not_checked in run_manifest.json)" if partial else ""))
         names = sorted(set(fresh) | {p.name for p in committed.iterdir() if p.is_file() and p.name in pipeline.known_output_names(settings)})
         for name in names:
             old = committed / name

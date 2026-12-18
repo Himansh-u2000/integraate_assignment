@@ -129,7 +129,7 @@ def build_statements(
     profit_and_loss = s.profit_and_loss()
     changes_in_equity = s.changes_in_equity()
     control_figures = s.control_figures()
-    s.check_balance_sheet()
+    balance_sheet["check"] = s.check_balance_sheet()  # says what the gate could establish
     s.check_equity_roll_forward()
     s.check_recomputed()
     s.check_every_row_used()
@@ -630,36 +630,51 @@ class _Builder:
                 remaining -= ids
         return not remaining
 
-    def check_balance_sheet(self) -> None:
+    def check_balance_sheet(self) -> str:
+        """The gate balance_sheet_balances. Returns the balance sheet's "check" line, which says what was established."""
         tolerance = self.settings.recheck_tolerance
+        where = " (gate balance_sheet_balances in run_manifest.json)"
         assets, both = self.bs["total_assets"], self.figures["balance_sheet.total_liabilities_and_equity"]
         null_ids = [p.id for p in self.postings if p.amount_gbp is None]
+        not_checked: list[str] = []
         if assets.amount is not None and both.amount is not None:
             gap = assets.amount - both.amount
             detail = f"total assets {self.rules.fmt(assets.amount)} = total liabilities and equity {self.rules.fmt(both.amount)}"
+            check = "total_assets - total_liabilities_and_equity = 0 at full precision" + where
         elif self.nulls_offset(null_ids):
             known = [p for p in self.postings if p.amount_gbp is not None and self.chart[p.group_account].statement in ("BS", "PL")]
             gap = sum((p.amount_gbp for p in known), ZERO)
             detail = (f"totals are null ({len(null_ids)} null postings), but they offset each other, and every known amount "
                       "balances: assets = liabilities + equity without them")
+            check = ("a total is null, but its null postings offset each other and every known amount balances, so "
+                     "assets = liabilities + equity whatever the null amounts are" + where)
         else:
             gap = None
-            detail = f"cannot be checked: {len(null_ids)} null postings do not offset each other (see issues.json)"
+            null_totals = [name for name, f in (("total assets", assets), ("total liabilities and equity", both)) if f.amount is None]
+            nulls = " and ".join(null_totals) + (" are" if len(null_totals) > 1 else " is")
+            detail = f"not checked: {nulls} null, and the {len(null_ids)} null postings do not offset each other (see issues.json)"
+            check = f"not checked: {nulls} null, so the balance sheet cannot be shown to balance" + where
+            not_checked.append("total assets against total liabilities and equity")
         failed = gap is not None and abs(gap) > tolerance
         if failed:
             self.log.stop_issue(stage=STAGE, category="balance_sheet_does_not_balance",
                                 message=f"Total assets differ from total liabilities and equity by {gap} GBP.", amount=gap, currency=self.gbp)
-        self.log.gate(stage=STAGE, name="balance_sheet_balances", passed=not failed, detail=detail if not failed else "the balance sheet does not balance")
+        self.log.gate(stage=STAGE, name="balance_sheet_balances", passed=not failed, detail=detail if not failed else "the balance sheet does not balance",
+                      not_checked=not_checked)
+        return check
 
     def check_equity_roll_forward(self) -> None:
         tolerance = self.settings.recheck_tolerance
         stops = self.log.stop_count()
         problems: list[str] = []
+        both_null: list[str] = []  # comparisons with nothing to compare: listed, never counted as agreeing
         if self.unclassified:
             problems.append(f"{len(self.unclassified)} equity posting(s) belong to no row: {', '.join(self.unclassified[:5])}")
 
         def same(a: Figure, b: Figure, what: str) -> None:
-            if (a.amount is None) != (b.amount is None):
+            if a.amount is None and b.amount is None:
+                both_null.append(what)
+            elif (a.amount is None) != (b.amount is None):
                 problems.append(f"{what}: one is null and the other is not")
             elif a.amount is not None and abs(a.amount - b.amount) > tolerance:
                 problems.append(f"{what}: {a.amount} against {b.amount}")
@@ -675,14 +690,14 @@ class _Builder:
         same(self.control["translation_reserve_movement"], movement, "translation reserve movement")
         # Opening balances must equal last year's report. A null opening balance
         # (it needs an input that is missing, see issues.json) cannot be checked.
-        checked, unchecked = [], []
+        checked, opening_unchecked = [], []
         for column in EQUITY_COLUMNS:
             code = self.settings.account(column)
             ours = self.soce_cells[(OPENING, column)]
             prior = self.t.prior_year.get(code)
             theirs = prior.amount if prior else ZERO
             if ours.amount is None:
-                unchecked.append(column)
+                opening_unchecked.append(column)
             elif self.rules.report(ours.amount) != theirs:
                 problems.append(f"opening {column} is {self.rules.fmt(ours.amount)} but {prior.ref if prior else self.settings.prior_year_file} says {theirs}")
             else:
@@ -692,11 +707,13 @@ class _Builder:
         failed = self.log.stop_count() - stops
         self.log.gate(stage=STAGE, name="equity_rolls_forward", passed=failed == 0,
                       detail=(f"opening equals {self.settings.prior_year_file} ({', '.join(checked)})"
-                              + (f"; opening {', '.join(unchecked)} null, so not checked (see issues.json)" if unchecked else "")
-                              + "; profit, other comprehensive income and the acquisition carry it to the closing balance "
-                              "sheet; profit agrees with the profit and loss")
+                              + (f"; opening {', '.join(opening_unchecked)} null, so not checked (see issues.json)" if opening_unchecked else "")
+                              + ("; profit, other comprehensive income and the acquisition carry it to the closing balance "
+                                 "sheet; profit agrees with the profit and loss" if not both_null else
+                                 "; every comparison with numbers on both sides agrees; null on both sides, so not compared: "
+                                 + ", ".join(both_null) + " (see issues.json)"))
                       if failed == 0 else f"{failed} problem(s)",
-                      not_checked=[f"opening {c}" for c in unchecked])
+                      not_checked=[f"opening {c}" for c in opening_unchecked] + both_null)
 
     def check_recomputed(self) -> None:
         """Key figures worked out a second way, from the postings and rates alone."""
@@ -725,6 +742,9 @@ class _Builder:
                if p.currency != self.gbp and p.rate is not None and p.amount_local is not None and p.amount_gbp is not None
                and abs(p.amount_local / p.rate - p.amount_gbp) > tolerance]
         counted = sum(1 for p in self.postings if p.currency != self.gbp and p.rate is not None and p.amount_gbp is not None)
+        no_gbp = sum(1 for p in self.postings if p.currency != self.gbp and p.amount_gbp is None)
+        if no_gbp:
+            null_both.append(f"{no_gbp} foreign-currency amount(s) without a GBP amount")
         problems += [f"{pid}: GBP amount is not the local amount divided by its rate" for pid in bad]
         # 2. Totals from the chart's own types, not from the statement layout.
         by_type = defaultdict(list)
