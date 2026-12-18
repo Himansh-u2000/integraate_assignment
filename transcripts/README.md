@@ -5,7 +5,7 @@ Every AI session that contributed to this submission, exported in full from the 
 | File | Session | What happened |
 |---|---|---|
 | `session-1-planning.md` | 15–16 December | Reading the brief and the data, finding the traps, alternative approaches, the three clarifying questions, and a hand-off note for the build session |
-| `session-2-build.md` | 16–17 December | The design, build steps 1 to 8, every commit, and these documents |
+| `session-2-build.md` | 16–18 December | The design, build steps 1 to 8, every commit, these documents, then the fixes from an outside review, the live GLM run that ran out of credit, and the clean and edited data sets |
 | `session-2-subagent-api-docs.md` | 17 December | A helper agent started in session 2 to read the Gemini and OpenRouter API documentation for the agent layer |
 
 Two earlier log files of session 1 are not exported separately: they are earlier saves of the same conversation, and every message in them is also in `session-1-planning.md`.

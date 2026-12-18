@@ -34,6 +34,8 @@ Result, run after `python -m northwind run`:
 
 The known parts, without the SGD bank, are profit 2,832,780.95 and total assets 28,552,262.95. When the build was tested with a GBP/SGD closing rate added (1.7000, a test value only), every null filled in and the balance sheet balanced exactly.
 
+**Clean and edited data.** `validation/scenarios/` holds two more data sets built from the bundle: one with every known problem fixed, and the same with five values edited. On the clean data no figure is null, all 18 journals post, and the hand check (`--data-dir`, `--output-dir`) agrees on every figure, the five that are null here included. For the edited data, the change in each figure was predicted by formula before the engine ran, and every prediction agrees to the penny. Details: `validation/scenarios/README.md`.
+
 Two figures were also checked by hand while building, against values printed in the inputs:
 
 - Opening group equity after the eliminations: 1,250,000 + 12,604,747.93 + 412,350 = 14,267,097.93, the total in `prior_year_group.csv`.
@@ -47,12 +49,14 @@ Each stage ends with gates. Their results are in `output/run_manifest.json`.
 |---|---|
 | 1 Load | inputs present; inputs readable (columns, plain-digit amounts, no floats or repeated keys in JSON) |
 | 2 Normalise | periods known; values readable; each trial balance balances; India's monthly ledger agrees with its trial balance; the acquisition note agrees with the books and adds up; every row used once |
-| 3 Map | chart and maps valid; decisions valid; every line mapped; mappings consistent with their names (keyword rules); India's equity matches the note |
+| 3 Map | chart and maps valid; decisions valid; every line mapped; mappings consistent with their names (keyword rules; a bank or cash account mapped to a non-cash asset is flagged); India's equity matches the note |
 | 4 Journals | every journal accounted for (posted + rejected + held = 20); books balance after journals |
 | 5 Translate | rates valid (direction, no repeats, no zeros); every line translated; each translation difference worked out twice and equal; each entity balances in GBP |
 | 6 Consolidate | intercompany read and reconciled (an unexplained part is null); investments eliminated; goodwill and NCI; opening equity equals last year's report; subledgers checked; every entry balances; eliminated accounts end at zero; the group ledger balances |
 | 7 Statements | every account in the statements once; every null explained by an issue; the balance sheet balances; equity rolls forward from last year's report; figures recomputed a second way; every source row used; every source a posting names exists |
 | 8 Write | inputs unchanged since the run started |
+
+A gate's PASS means that nothing it checked was wrong. What it could not check, because an input is null, is listed in the gate's `not_checked` field in `run_manifest.json`, and `run` prints it. Today one gate has such a part: the second-way recompute of profit, total assets and total equity, which need the missing GBP/SGD rate.
 
 The tests (in `tests/`) cover: two runs give byte-identical outputs; a STOP leaves no statements; `run` makes no network call; the source files are never modified; the money rules (half-up, no negative zero, no exponent, floats refused); each known data problem gives the expected result; and tampered data. The tampered cases include an unbalanced trial balance, a letter in an amount, a monthly figure that disagrees, profit moved between months, a mid-month acquisition date, a reversed, repeated or zero rate, a missing closing rate, a decision for a journal that does not exist, and an amount written as a JSON number.
 
@@ -69,9 +73,18 @@ The follow-up session will change an input and ask what we expect. Each of these
 | Add a `map_account` decision for `IN-GST-ITC` | JE-016 is posted; the journal counts become 17 / 2 / 1 |
 | Move India's acquisition to the middle of a month | STOP: the system never spreads a month by days |
 
+These were checked by running the engine on a changed copy of the data (no test yet; tests are planned):
+
+| Change | Expected result |
+|---|---|
+| Remove any one rate from `fx_rates.csv` | The run completes. The lines and figures that need that rate are null, each with its reason; nothing stops, and no other rate is used |
+| Remove the GBP/USD average rate | US income and expense, US's translation difference, the translation reserve, closing equity and profit are null; goodwill and the NCI do not change |
+| Split the SGD bank into two cost-centre lines | The two lines are one account and are added up: null without the rate, 23,529.41 with a test rate of 1.7000, the same as one line |
+| Map UK 1200 "Bank - Barclays GBP" to 1300 Inventory | The run completes with the mapping as given, and issues.json flags it: a bank account mapped to an asset that is not cash. No number is changed by the engine |
+
 ## 4. Things the AI got wrong
 
-The brief asks for at least three, each with the commit that fixed it. The first nine were committed and then fixed in a later commit.
+The brief asks for at least three, each with the commit that fixed it. Rows 1 to 9 and 11 to 21 were committed and then fixed in a later commit.
 
 | # | What the AI got wrong | How it was found | Wrong in | Fixed in |
 |---|---|---|---|---|
@@ -86,6 +99,32 @@ The brief asks for at least three, each with the commit that fixed it. The first
 | 9 | **Tests that passed only on the author's machine.** Two tests removed a data line by matching text that ends in a Windows line break (`\r\n`). The data on the author's machine still has Windows line breaks, but `.gitattributes` (step 1) gives every fresh clone Unix ones, so in a fresh clone both tests failed. The engine was not affected (`verify` and the hand check passed in the clone). The two test helpers now accept either line ending | Running the suite in a fresh clone after the step 8 commit | `9036dee`, `1c784e1` | `a3df468` |
 | 10 | **An assumption where the user wanted null.** The AI made `sgd_bank_gbp` null but kept the bank's booked 23,010.00 GBP inside cash, profit, total assets and equity, marked `assumed` | The user: "null is always better than assumption". Corrected before commit, so the wrong version is only in the transcript | (never committed) | `1c784e1` |
 
+**Found by an outside review.** On 18 December the user had another AI (ChatGPT) review the finished repository. Each finding below was reproduced on a copy of the data before it was fixed; the review's own patch was used as a pointer, not applied. Its suggestion to fill a missing rate with the year's average rate after a person approves it was not taken (`DECISIONS.md`, decision 2).
+
+| # | What the AI got wrong | How it was found | Wrong in | Fixed in |
+|---|---|---|---|---|
+| 11 | **`explain intercompany_difference` crashed.** It printed the control figure with Python's `json`, which cannot write the Decimal amounts read back from the file. It now uses the engine's own JSON writer | Outside review | `b607ccf` | `8e00d72` |
+| 12 | **A translation reserve that left out an unknown part.** With the GBP/USD average rate removed, US's translation difference was null (and an issue said so), but it was simply left out of the reserve, which showed -110,780.13 GBP, and closing equity showed a number too. An unknown difference is now posted as a null, so every total that includes it is null | Outside review | `1c784e1` | `8e00d72` |
+| 13 | **0.00 and "null" at once.** If the SGD bank came as two cost-centre lines, `sgd_bank_gbp` was 0.00 while `null_reasons` said it could not be worked out. Lines of one account are now added up; if the trial balances do not hold exactly one SGD account, the figure is null and an issue says why | Outside review | `b607ccf` | `8e00d72` |
+| 14 | **A missing India spot rate stopped the run.** Without the 1 July USD/INR rate, goodwill and the NCI at acquisition became null, but no issue said why, so the gate "every null explained" stopped everything. The missing rate is now recorded, and the run completes with those figures null | Outside review ("removing certain India rates stops the run"); then every rate was removed in turn | `133266c` | `8e00d72` |
+| 15 | **A missing India H2 average rate stopped the run.** The NCI recomputed a second way (from closing net assets) gave a number, while the statements gave null, and the gate called that a contradiction. A null figure claims nothing, so it is now "not checked"; a number that the second way cannot back up still stops the run | As row 14 | `b607ccf` | `8e00d72` |
+| 16 | **A PASS that hid what was not checked.** Several gates passed while part of their check was impossible, and said so only inside their text. Each gate now lists `not_checked`, and `run` prints it | Outside review | `1c784e1` to `b607ccf` | `8e00d72` |
+| 17 | **The agent's checker allowed a mapping the engine itself rejects.** A proposal mapping UK 2310 "Deferred income" to 4100 Revenue passed the checker; if approved it would add 180,000.00 GBP of revenue. The engine kept such a decision because a person outranks its keyword rule, and the checker did not look. The checker now sends back any proposal whose trial run breaks the engine's account rules; only a person, writing the decision by hand, can overrule them | Outside review | `1fd89fe` | `8e00d72` |
+| 18 | **A bank account mapped to inventory passed silently.** The keyword rules check only the account type, and bank to inventory is asset to asset, so 1,240,000.00 GBP of cash could move to inventory with no issue. Such a mapping is now flagged; nothing is changed, a person decides | Outside review | `9036dee` | `8e00d72` |
+| 19 | **Words that claimed too much.** The two assumption messages said "As agreed (emailed question 1/2)", but no answer on the accounting had come back; they now say "working assumption, not confirmed". A `figures_null` issue said "every other figure is complete" even when another missing input made other figures null | Outside review (the first); the AI, while fixing row 12 (the second) | `1c784e1`, `133266c`, `b607ccf` | `8e00d72` |
+
+**Found by the live run.** The live run of 18 December used GLM 5.3 only (`config/agent_glm.toml`), because the Gemini key had no quota left.
+
+| # | What the AI got wrong | How it was found | Wrong in | Fixed in |
+|---|---|---|---|---|
+| 20 | **A service failure saved as if it were the agent's answer.** On 18 December the OpenRouter account ran out of credit after 16 calls. The remaining investigations ended "escalated", and those runs were saved like real answers, so every later `investigate` would have replayed the failure instead of asking again. One message also read "last error: None". A run cut short by a service failure is now saved as not finished: its proposal is `not_finished` and cannot be approved, a plain `investigate` asks the models again, and `--replay` still replays it exactly | The live run | `1fd89fe` | `8e00d72` |
+
+**Found by the clean data.**
+
+| # | What the AI got wrong | How it was found | Wrong in | Fixed in |
+|---|---|---|---|---|
+| 21 | **A false alarm from penny rounding.** The booking-rate check divided the invoice by the booked GBP amount and compared the result with the lowest and highest rates in the file. A booking at exactly the closing rate (10,160.00 USD at 1.2530 = 8,108.54 GBP) implies 1.25299992…, a hair below 1.2530, so it was flagged as outside every rate. The message also said the file had no rate for 31 December, although the closing rate is dated that day. The check now allows half a cent for the booked amount's rounding, and names the file's rate for the day when there is one. The bundle's real case (1.3370) is still flagged | The clean data set: its only unexpected issue | `133266c` | `8e00d72` |
+
 **Caught before commit** (in the transcripts, never in a commit):
 
 - The AI's replay of saved agent runs was not byte-identical: `proposals.json` recorded whether each answer came live or from a saved run. That field now goes only to the screen.
@@ -95,7 +134,7 @@ The brief asks for at least three, each with the commit that fixed it. The first
 
 ## 5. The agent layer
 
-The agent layer never changes a figure by itself, so it cannot make the outputs above wrong. What needs checking is that its guardrails hold. A scripted stand-in for both services, speaking each wire format, showed that:
+The agent layer never changes a figure by itself, so it cannot make the outputs above wrong. What needs checking is that its guardrails hold. A scripted stand-in for both services, speaking each wire format, was run during the build (it is not yet committed as a test) and showed that:
 
 - a Gemini outage moves the work to OpenRouter;
 - a proposal citing a row the agent had not looked at, and one trying to post JE-006, are sent back;
