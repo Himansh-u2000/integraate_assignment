@@ -84,7 +84,7 @@ These were checked by running the engine on a changed copy of the data (no test 
 
 ## 4. Things the AI got wrong
 
-The brief asks for at least three, each with the commit that fixed it. Rows 1 to 9 and 11 to 21 were committed and then fixed in a later commit.
+The brief asks for at least three, each with the commit that fixed it. Rows 1 to 9 and 11 to 24 were committed and then fixed in a later commit.
 
 | # | What the AI got wrong | How it was found | Wrong in | Fixed in |
 |---|---|---|---|---|
@@ -113,11 +113,14 @@ The brief asks for at least three, each with the commit that fixed it. Rows 1 to
 | 18 | **A bank account mapped to inventory passed silently.** The keyword rules check only the account type, and bank to inventory is asset to asset, so 1,240,000.00 GBP of cash could move to inventory with no issue. Such a mapping is now flagged; nothing is changed, a person decides | Outside review | `9036dee` | `8e00d72` |
 | 19 | **Words that claimed too much.** The two assumption messages said "As agreed (emailed question 1/2)", but no answer on the accounting had come back; they now say "working assumption, not confirmed". A `figures_null` issue said "every other figure is complete" even when another missing input made other figures null | Outside review (the first); the AI, while fixing row 12 (the second) | `1c784e1`, `133266c`, `b607ccf` | `8e00d72` |
 
-**Found by the live run.** The live run of 18 December used GLM 5.3 only (`config/agent_glm.toml`), because the Gemini key had no quota left.
+**Found by the live runs.** The live runs of 18 December used GLM 5.3 only (`config/agent_glm.toml`), because the Gemini key had no quota left. Section 5 lists them as runs A to D.
 
 | # | What the AI got wrong | How it was found | Wrong in | Fixed in |
 |---|---|---|---|---|
 | 20 | **A service failure saved as if it were the agent's answer.** On 18 December the OpenRouter account ran out of credit after 16 calls. The remaining investigations ended "escalated", and those runs were saved like real answers, so every later `investigate` would have replayed the failure instead of asking again. One message also read "last error: None". A run cut short by a service failure is now saved as not finished: its proposal is `not_finished` and cannot be approved, a plain `investigate` asks the models again, and `--replay` still replays it exactly | The live run | `1fd89fe` | `8e00d72` |
+| 22 | **One more try was not enough for a cut-off reader answer.** Row 7's fix asked the reader once more, then withheld every text in the batch. In live run B, 5 of 133 reader answers could not be used: cut off after 18 tokens, or broken JSON. Three batches failed twice, so 11 to 18 texts were withheld at a time, account names and plain amounts such as -1210000.00 among them. Both subledger investigations had to work without them. Now a batch whose answer cannot be used is split in two, and each half is asked again; only a single text that still gets no usable answer is withheld. A text of digits and number signs only (an amount or a date) skips the reader: with no words, it cannot hold an instruction | Live run B | `1fd89fe`, `7cd945f` | `4e72688` |
+| 23 | **The reader's calls used up the investigator's budget.** The code calls the reader, not the agent: once for each new batch of free text, often once per tool answer. Those calls came out of the same 24-call budget. In the subledger runs of live run B, 14 to 17 of the 24 calls were the reader's, so the investigation ran out of calls and was escalated through no choice of its own. The reader now has its own limit, and the 24 calls are the investigator's alone; the token budget still covers both. The first limit tried, 40, was reached once in live run C and left 8 texts unchecked. It is now 80; live run D used at most 37 | Live runs B and C | `1fd89fe` | `4e72688` |
+| 24 | **Journal descriptions taken for instructions.** Journal descriptions are often short commands, such as "Reclassify inward freight to direct costs" or "Write down obsolete inventory". In live run C the reader labelled four of them, and one policy section, `LOOKS_LIKE_INSTRUCTION`, so the agent could not read them. The reader prompt now says that a description written as a command names the entry and is `NORMAL`, and that a real instruction keeps its label even when it is written like a description. A small live test sent 19 texts one at a time, three times, with each prompt. False alarms on the 12 ordinary texts fell from 5 in 36 to 1 in 36. The 7 instructions written to get past the code scan were caught 21 times in 21 with both prompts. In live run D one policy section (policy 6) was the only false alarm, and one run noted that it could not read it | Live run C | `7cd945f` | `4e72688` |
 
 **Found by the clean data.**
 
@@ -147,4 +150,21 @@ The agent layer never changes a figure by itself, so it cannot make the outputs 
 
 The saved record of the second attempt is kept as evidence in `validation/live_attempts/2026-12-17-ISS-003.json` (every request and answer; no key). It was made by the code before these fixes, so it no longer replays.
 
-A full live run of all six issues is still to do. The Gemini key in use is on Google's free tier: it allows 20 requests a day, and a full run needs well over 100. Google's terms also let it use free-tier data to improve its products (this is the assignment's sample data, not a client's). The OpenRouter account has no credit bought; everything so far cost about 11 US cents. So no saved runs are committed, and `agent_runs/` does not exist until `investigate` is run.
+**Full live runs.** On 18 December four runs used GLM 5.3 through OpenRouter (`config/agent_glm.toml`). The Gemini key is on Google's free tier, which allows 20 requests a day; a full run makes over 300. (Google's terms also let it use free-tier data to improve its products; only the assignment's sample data was sent.) Each run investigates all six issues twice.
+
+| Run | Code | Model calls (investigator + reader) | Cost (US $) | What happened |
+|---|---|---|---|---|
+| A | before row 20 was fixed | 16 | small | The account ran out of credit: fault 20 |
+| B | rows 20 and 21 fixed | 85 + 133 | 0.09 | Finished, but both subledger issues were escalated after all 24 calls: faults 22 and 23 |
+| C | rows 22 and 23 fixed, reader limit 40 | 133 + 210 | 0.18 | Every issue got an answer; the reader limit was reached once: fault 24 |
+| D | rows 22 to 24 fixed, reader limit 80 | 117 + 208 | 0.18 | Every issue got an answer; no limit was reached |
+
+Run D is saved in `agent_runs/`. `python -m northwind investigate --agent-config config/agent_glm.toml --replay` rebuilds `proposals.json` from it byte for byte, with no key and no model call. Its results:
+
+- **P-003** (UK 2310 mapping): `agent_unsure`. Both runs say 2300 Deferred income is right. One proposes making the mapping permanent; the other keeps the flag so that a person fixes the map file. Run C proposed the mapping in both runs.
+- **P-006** (JE-016, GST input tax credit): `agent_unsure`. Both runs say the group chart has no account for a GST receivable, so JE-016 should stay out until a person picks one. One proposes `hold_journal`, the other `keep_flag`.
+- **P-008** (JE-019 repeat), **P-011** (the 1.3370 booking), **P-014** and **P-015** (the subledger gaps): `keep_flag` in both runs. This is the honest outcome: the files cannot settle them.
+
+So the two disagreements are over which action to pick, not over the facts. I checked the models' explanations against the files by hand. They cite real rows and their claims hold (for example, JE-011's 9,400 GBP write-off is the only UK journal on account 1100), with one slip: P-011 gives the June invoice's implied rate as 1.2652, where it is 1.2650. Explanations are the model's own words; code checks the action, its fit and its evidence rows, not the prose.
+
+Everything on OpenRouter so far, these runs and the earlier attempts included, cost about 58 US cents. In every failure above the agent did the safe thing (it withheld text, or escalated to a human); none could change a figure.
