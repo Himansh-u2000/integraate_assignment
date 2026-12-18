@@ -15,7 +15,9 @@ categories = ["mapping_corrected", "journal_held", "possible_repeat_journal", "s
 independent_runs = 2
 # Budgets for one investigation. Reaching one ends it and leaves the issue
 # with a human; it never forces a proposal.
-max_calls = 24            # model calls, the reader's included
+max_calls = 24            # the investigator's model calls
+max_reader_calls = 80     # the reader's calls, counted apart. Texts arrive one tool answer at a time,
+                          # so most calls carry one text: about two per investigator call, plus splits
 max_output_tokens = 16000 # per call; thinking counts towards it
 token_budget = 400000     # input + output + thinking, all calls together
 max_tries = 3             # proposals the checker may send back

@@ -97,13 +97,13 @@ Every problem becomes an issue in `issues.json`, with its file, line and amount,
 
 **Where the AI earns its place.** About half the problems need no AI: the trial balances, JE-006, JE-017, India's months, the missing rates and the intercompany gap are code alone. The agent works on six issues: the 2310 and `IN-GST-ITC` mappings, the JE-014/JE-019 repeat, the odd September booking rate and the two subledger gaps. For the rate and the gaps the files cannot settle the question, so the honest outcomes are `keep_flag` or `escalate_to_human`.
 
-**Live status.** Both models passed `agent-check`. Two short live attempts found three faults that scripted tests could not (`VALIDATION.md`, rows 6–8); each failed safely, by withholding text or escalating. A full live run waits for API quota.
+**Live status.** Live GLM 5.3 runs found faults scripted tests could not (`VALIDATION.md` rows 6–8, 20, 22–24); each failed safely. The last full run answered every issue (two `agent_unsure`, four `keep_flag`) for $0.18.
 
 ## 6. Guardrails: untrusted text, privacy, cost
 
 - **Untrusted text.** Free text from the data reaches the investigator only if the code scan (the patterns in settings) finds nothing, the reader labels it `NORMAL`, and a row field is at most 80 characters. Otherwise the agent sees `{"text_withheld": "LOOKS_LIKE_INSTRUCTION", "characters": 186}` (JE-006's memo). Our rules sit in the system prompt; data comes only in tool results. Even a fully manipulated agent can only propose, and every proposal passes the checker and a human.
 - **Privacy.** The agent sees only the rows it asks for, at most 20 per call. People's names become `person-1`, `person-2`. Every request and answer is saved in `agent_runs/runs/`, so a client can see exactly what left the machine (no key is saved). Gemini runs with `store: false` and needs a paid key for client data (the free tier is used to improve Google's products); OpenRouter may use only providers that do not store or train on prompts.
-- **Cost.** The agent runs on exceptions only, so cost grows with the number of problems, not the size of the ledger. A saved run is replayed while its inputs are unchanged and the code sends exactly the saved requests, so a re-run costs nothing. Budgets per investigation (24 calls, 400,000 tokens, 3 rejected proposals) escalate to a human when reached.
+- **Cost.** The agent runs on exceptions only, so cost grows with the number of problems, not the size of the ledger. A saved run is replayed while its inputs are unchanged and the code sends exactly the saved requests, so a re-run costs nothing. Budgets per investigation (24 investigator calls, 80 reader calls, 400,000 tokens, 3 rejected proposals) escalate to a human when reached.
 
 ## 7. Repeatability
 

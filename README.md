@@ -4,7 +4,7 @@ Bundle ID: NWG-D0BC
 
 Consolidates Northwind Inc. (US, USD), Northwind UK Ltd (GBP, 100%) and Northwind India Pvt Ltd (INR, 80% from 1 July 2024) into GBP statements for the year ended 31 December 2024. Every figure is made by code and traces back to source rows.
 
-> **Status: all eight steps built.** The run checks and fingerprints every input, reads the three trial balances into one shape (debit = plus, credit = minus), checks that each balances, cuts India's income and expense at 1 July 2024, gives every line a group account, checks the 20 manual journals (posted, rejected or held), translates every line into GBP at the rates in `fx_rates.csv` (no other rates are ever used), consolidates (intercompany, investments, goodwill, non-controlling interest, opening equity, with a subledger check), and builds the statements and control figures, checking them before anything is written. A separate, optional agent layer investigates open issues and proposes decisions for a human. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The agent layer has passed scripted tests and two short live attempts; a full live run waits for API quota ([VALIDATION.md](VALIDATION.md), section 5).
+> **Status: all eight steps built.** The run checks and fingerprints every input, reads the three trial balances into one shape (debit = plus, credit = minus), checks that each balances, cuts India's income and expense at 1 July 2024, gives every line a group account, checks the 20 manual journals (posted, rejected or held), translates every line into GBP at the rates in `fx_rates.csv` (no other rates are ever used), consolidates (intercompany, investments, goodwill, non-controlling interest, opening equity, with a subledger check), and builds the statements and control figures, checking them before anything is written. A separate, optional agent layer investigates open issues and proposes decisions for a human. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The agent layer has passed scripted tests and full live runs with GLM 5.3; the last one is saved in `agent_runs/` and replays with no key ([VALIDATION.md](VALIDATION.md), section 5).
 
 ## Requirements
 
@@ -63,6 +63,14 @@ OPENROUTER_API_KEY=...
 
 Use a paid Gemini key for client data: Google's terms say the free tier is used to improve its products. Every request and answer is saved in `agent_runs/runs/` (no key is saved). A saved run is replayed, with no model call, while the data, decisions and settings are unchanged and the code sends exactly the saved requests; `investigate --replay` never calls a model, `--fresh` always does, and `--dry-run` only says what would happen.
 
+The saved live run used GLM 5.3 only (`config/agent_glm.toml`). To rebuild its `proposals.json` with no key and no model call:
+
+```
+python -m northwind investigate --agent-config config/agent_glm.toml --replay
+```
+
+To look at the results, the issues and the agent's proposals in a browser, run `python dashboard/build_dashboard.py` and open `dashboard/northwind_dashboard.html` ([dashboard/README.md](dashboard/README.md)).
+
 ## Test
 
 ```
@@ -79,8 +87,9 @@ python validation/hand_check.py
 | `Integraate_Assignment/` | The original data bundle. Never edited. |
 | `config/settings.toml` | Precision, rounding, financial year, input file list, group account roles, the investment accounts, the intercompany and subledger settings, the two emailed assumptions (each can be switched off), and where each account appears in the statements |
 | `decisions/decisions.json` | Human-approved fixes: `map_account`, `post_journal`, `hold_journal` (empty so far; format in `northwind/load/decisions_file.py`). `approve` adds to it |
-| `config/agent.toml` | The agent layer: models in fallback order, budgets, which issues it works on, privacy settings |
-| `agent_runs/` | `proposals.json`, and every request and answer of each investigation (written by `investigate`) |
+| `config/agent.toml` | The agent layer: models in fallback order, budgets, which issues it works on, privacy settings. `config/agent_glm.toml` is the same with GLM 5.3 only |
+| `agent_runs/` | `proposals.json`, and every request and answer of each investigation (written by `investigate`; the saved live run is committed) |
+| `dashboard/` | A read-only page to explore the results in a browser |
 | `northwind/` | The engine; `northwind/agent/` is the agent layer |
 | `tests/` | Tests |
 | `output/` | Generated files |

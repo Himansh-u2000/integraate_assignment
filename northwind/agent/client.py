@@ -36,20 +36,31 @@ def canonical(value: object) -> str:
 
 
 class Budget:
+    """One investigation's limits. The reader's calls have their own limit: the
+    code asks for them, one per new batch of free text, so they must not use up
+    the investigator's calls. The token budget covers both."""
+
     def __init__(self, config: AgentConfig) -> None:
         self.max_calls = config.max_calls
+        self.max_reader_calls = config.max_reader_calls
         self.token_budget = config.token_budget
-        self.calls = 0
+        self.calls = 0  # the investigator's
+        self.reader_calls = 0
         self.tokens = 0
 
-    def check(self) -> None:
-        if self.calls >= self.max_calls:
+    def check(self, purpose: str) -> None:
+        if purpose == "reader" and self.reader_calls >= self.max_reader_calls:
+            raise BudgetReached(f"the budget of {self.max_reader_calls} reader calls was reached")
+        if purpose != "reader" and self.calls >= self.max_calls:
             raise BudgetReached(f"the budget of {self.max_calls} model calls was reached")
         if self.tokens >= self.token_budget:
             raise BudgetReached(f"the budget of {self.token_budget:,} tokens was reached")
 
-    def spend(self, tokens: int) -> None:
-        self.calls += 1
+    def spend(self, tokens: int, purpose: str) -> None:
+        if purpose == "reader":
+            self.reader_calls += 1
+        else:
+            self.calls += 1
         self.tokens += tokens
 
 
@@ -122,7 +133,7 @@ class ModelClient:
         return self.active >= len(self.services)
 
     def complete(self, conv: Conversation, tools: tuple[dict, ...], *, purpose: str, json_schema: dict | None = None) -> Turn:
-        self.budget.check()
+        self.budget.check(purpose)
         while self.active < len(self.services):
             service = self.services[self.active]
             effort = service.choice.reader_effort if purpose == "reader" else service.choice.effort
@@ -141,7 +152,7 @@ class ModelClient:
                 self.last_error = exc
                 continue
             self.exchanges.append(record)
-            self.budget.spend(turn.tokens)
+            self.budget.spend(turn.tokens, purpose)
             if service.label not in self.used:
                 self.used.append(service.label)
             return turn

@@ -6,7 +6,13 @@ So the investigator never reads a text until two checks have passed:
   1. the code scan (the instruction patterns in config/settings.toml) finds nothing;
   2. the reader, a separate model call with no tools that can only answer with
      one of three labels, says NORMAL. (The program's own issue messages skip
-     this step: the engine already keeps instruction-like data out of them.)
+     this step: the engine already keeps instruction-like data out of them. So
+     does a text of digits and number punctuation only, such as -1060000.00 or
+     2024-12-31: with no words in it, it cannot hold an instruction.)
+A reader answer that cannot be used (a service can cut it short) is not a
+label: the batch is split in two and each half asked again, so one bad answer
+does not hide every text in the batch. Only a text that still has no usable
+answer on its own is withheld.
 A row field must also be short (max_plain_text). Anything else is replaced by
 {"text_withheld": <label>, "characters": n}. Labels are kept per investigation,
 so a replay makes the same calls in the same order.
@@ -15,6 +21,7 @@ so a replay makes the same calls in the same order.
 from __future__ import annotations
 
 import json
+import re
 
 from ..settings import Settings
 from . import prompts
@@ -31,6 +38,8 @@ READER_SCHEMA = {
     "additionalProperties": False,
 }
 CHUNK = 40  # texts per reader call
+# Digits and the punctuation of numbers and dates only: no letter, so no words.
+NUMBER_ONLY = re.compile(r"[0-9\s.,:/+\-()%]*")
 
 
 def parse_labels(text: str, count: int) -> list[str] | None:
@@ -71,6 +80,8 @@ class TextGuard:
                 self.labels[(text.value, text.reader)] = "LOOKS_LIKE_INSTRUCTION"  # the code scan decides; no model sees it
             elif not text.reader:
                 self.labels[(text.value, False)] = "NORMAL"
+            elif NUMBER_ONLY.fullmatch(text.value):
+                self.labels[(text.value, True)] = "NORMAL"  # no words: nothing a model needs to read
             elif text.value not in todo:
                 todo.append(text.value)
         for start in range(0, len(todo), CHUNK):
@@ -79,10 +90,15 @@ class TextGuard:
                 self.labels[(text, True)] = label
 
     def _ask(self, chunk: list[str]) -> list[str]:
+        """A label for each text in chunk.
+
+        A service can cut an answer short. A batch whose answer cannot be used
+        is split in two and each half asked again; a single text gets one more
+        try. Only a text with no usable answer even on its own is withheld.
+        """
         conv = Conversation(prompts.READER)
         conv.add_user(json.dumps({"texts": chunk}, ensure_ascii=False))
-        # A service can cut an answer short; one more try, then nothing unlabelled is shown.
-        for _ in range(2):
+        for _ in range(1 if len(chunk) > 1 else 2):
             try:
                 turn = self.client.complete(conv, (), purpose="reader", json_schema=READER_SCHEMA)
             except ReplayMismatch:
@@ -92,7 +108,10 @@ class TextGuard:
             labels = parse_labels(turn.text, len(chunk))
             if labels:
                 return labels
-        return ["UNCLEAR"] * len(chunk)
+        if len(chunk) == 1:
+            return ["UNCLEAR"]
+        half = (len(chunk) + 1) // 2
+        return self._ask(chunk[:half]) + self._ask(chunk[half:])
 
     def _replace(self, value):
         if isinstance(value, Text):

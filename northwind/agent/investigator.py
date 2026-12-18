@@ -91,6 +91,7 @@ class Investigation:
     tries: int = 0
     calls: int = 0
     tokens: int = 0
+    reader_calls: int = 0
     models: list = field(default_factory=list)
     notes: list = field(default_factory=list)
     withheld: int = 0
@@ -104,7 +105,8 @@ class Investigation:
 
     def summary(self) -> dict:
         return {"outcome": self.outcome, "action": self.action, "params": self.params, "reason": self.reason,
-                "proposals_sent_back": self.tries, "model_calls": self.calls, "tokens": self.tokens,
+                "proposals_sent_back": self.tries, "model_calls": self.calls, "reader_calls": self.reader_calls,
+                "tokens": self.tokens,
                 "models_used": self.models, "texts_withheld": self.withheld, "notes": self.notes,
                 "cut_short_by_service_failure": self.outage}
 
@@ -124,7 +126,7 @@ def investigate_once(ctx: Context, issue: dict, transport) -> Investigation:
     except AgentError as exc:  # the budget, or no model could answer
         result.outcome, result.reason = "escalated", str(exc)
     result.outage = client.out_of_models
-    result.calls, result.tokens = budget.calls, budget.tokens
+    result.calls, result.reader_calls, result.tokens = budget.calls, budget.reader_calls, budget.tokens
     result.models, result.notes, result.withheld = client.used, client.notes, guard.withheld
     result.exchanges = client.exchanges
     return result

@@ -46,6 +46,7 @@ class AgentConfig:
     categories: tuple[str, ...]
     independent_runs: int
     max_calls: int
+    max_reader_calls: int
     max_output_tokens: int
     token_budget: int
     max_tries: int
@@ -88,6 +89,7 @@ def load_agent_config(path: Path = DEFAULT_AGENT_FILE) -> AgentConfig:
         categories=texts("categories"),
         independent_runs=number("independent_runs", 1, 5),
         max_calls=number("max_calls", 2, 200),
+        max_reader_calls=number("max_reader_calls", 1, 500),
         max_output_tokens=number("max_output_tokens", 256, 200000),
         token_budget=number("token_budget", 1000, 10_000_000),
         max_tries=number("max_tries", 1, 10),

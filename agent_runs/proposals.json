@@ -1,0 +1,390 @@
+{
+  "version": 1,
+  "note": "Written by `py -m northwind investigate`. A proposal changes nothing until a human approves it with `py -m northwind approve <id> --by <name>`; the next run then uses it. cause_by_model is the model's own words and is not checked. Everything else was checked by code: the evidence rows exist and were shown to the model, and effect_if_approved comes from a full trial run of the consolidation.",
+  "inputs": {
+    "data_files": {
+      "acquisition_note.md": "4f22f310c58a4403c99c1de91b482f568181d5277e4c476205f7a6a9f9a90b0e",
+      "adjustments.json": "79425ab26afef47ae65fa980530b32d4b1625d28f5fff2de25da4884753ab2a0",
+      "entities.csv": "3310275d7b629c4a10919142c0821db94a64567eac1e0412df529f5e9da1259f",
+      "fx_rates.csv": "90b11743bd24131c80f29d8b3108836b58e826f20edc204a037e66e0035222cb",
+      "group_coa.csv": "2cefe574fc7d9f9de894ca428dcd4221524cb085ecbd0a5378f9891403234c02",
+      "group_policies.md": "00888e755e03b2b275bb9b77b5e71916a26b2a23cfda4dffd1dbd47447cc05d4",
+      "in_pl_monthly.csv": "407057a81f6234fc4af73d35744afd23150d16dcb6a9322b781510620f561ff4",
+      "intercompany.csv": "39a3d817018010e90230f3203b1a31ca9f5da83d8dc21c4fd69b31f0b14b3538",
+      "map_in.csv": "bd88b824a62a031fa2a558b93476eb18816114f044cb3afd3783f9d64a009840",
+      "map_uk.csv": "611192c47d994be4ebebbfa92ea83f0fe22fae64d3d231dc62b8aa07598039ee",
+      "prior_year_group.csv": "991e9c69cd22c8afc8772ff417eb537ba258df62b8d8b0539b8cdaad41141ebc",
+      "subledger_controls.csv": "8e074a24c47dd1b98d7b746698024c87f7105eda38d303e085db0a509f2d63ed",
+      "tb_in.csv": "e44a296efd8d3005836deccdad558c3e15fcc580a71a66548fef9a7023bbd607",
+      "tb_uk.csv": "4e447fc32588693c89c71337373355175162d1b0446604dd1589ca8f9d4262e2",
+      "tb_us.csv": "b885f686b884fc16d187ad3440b3fbb4e7a32960c944f769895d2f75379974d4"
+    },
+    "decisions_file": "5cb0ed1eef52326df32148aa18aa29f01b3421bc94dd0597c2f3beca2a53b99f",
+    "settings_file": "99fe371e791838d74d1616a1b8ada6bd1b11b063bf42d57b44b261e927e68b6c",
+    "code": "ddcfb4a624ebe8398441e01bbca6aece44ab03124360464ead155af12ca0d086"
+  },
+  "proposals": [
+    {
+      "id": "P-003",
+      "issue": "ISS-003",
+      "category": "mapping_corrected",
+      "status": "agent_unsure",
+      "action": "map_account",
+      "params": {
+        "entity": "UK",
+        "local_account": "2310",
+        "group_account": "2300"
+      },
+      "cause_by_model": "map_uk.csv line 12 maps UK 2310 \"Deferred income\" to group 4100 Revenue (PL), but the account carries a credit liability balance of -180,000.00 GBP (tb_uk.csv line 12) and \"deferred income\" is a liability. The group chart has exactly one Liability account with that name, 2300 Deferred income, statement BS (group_coa.csv line 15), and 4100 is the group Revenue account (group_coa.csv line 22). The program assumed 2300 for the consolidation; I propose making that mapping permanent so UK 2310 maps to group 2300 Deferred income. Group policies are silent on mapping; the chart of accounts and the account's nature settle it.",
+      "evidence": [
+        "map_uk.csv:L12",
+        "tb_uk.csv:L12",
+        "group_coa.csv:L15",
+        "group_coa.csv:L22"
+      ],
+      "confidence": "high",
+      "effect_if_approved": {
+        "run": "COMPLETE",
+        "checks_passed": "36 of 36",
+        "issue_after": "gone",
+        "new_issues": [
+          {
+            "category": "decision_applied",
+            "message": "D-001 (approved): UK 2310 maps to 2300 Deferred income, instead of 4100 from map_uk.csv:L12. Reason given: Trial run of an agent proposal; not approved."
+          }
+        ],
+        "control_figures_changed": {}
+      },
+      "independent_runs": [
+        {
+          "outcome": "proposal",
+          "action": "map_account",
+          "params": {
+            "entity": "UK",
+            "local_account": "2310",
+            "group_account": "2300"
+          },
+          "reason": "",
+          "proposals_sent_back": 0,
+          "model_calls": 8,
+          "reader_calls": 11,
+          "tokens": 32117,
+          "models_used": [
+            "openrouter:z-ai/glm-5.3"
+          ],
+          "texts_withheld": 0,
+          "notes": [],
+          "cut_short_by_service_failure": false
+        },
+        {
+          "outcome": "proposal",
+          "action": "keep_flag",
+          "params": {},
+          "reason": "",
+          "proposals_sent_back": 0,
+          "model_calls": 6,
+          "reader_calls": 7,
+          "tokens": 20353,
+          "models_used": [
+            "openrouter:z-ai/glm-5.3"
+          ],
+          "texts_withheld": 0,
+          "notes": [],
+          "cut_short_by_service_failure": false
+        }
+      ],
+      "issue_fingerprint": "11e51bcc4de6659e4d57b8ee1e21962edd78270d1a3f504d2bf52ced43625562",
+      "issue_key": "dfdb6d110c1678a15294b92bb11a164a1801ceae780aadbbac084f16b245bea0",
+      "saved_run": "agent_runs/runs/ISS-003-11e51bcc4de6.json"
+    },
+    {
+      "id": "P-006",
+      "issue": "ISS-006",
+      "category": "journal_held",
+      "status": "agent_unsure",
+      "action": "hold_journal",
+      "params": {
+        "journal": "JE-016"
+      },
+      "cause_by_model": "JE-016 books an Indian GST input tax credit by debiting IN-GST-ITC (540,000 INR) and crediting IN-AP. The account IN-GST-ITC has no row in map_in.csv and does not appear in the India trial balance at all, and the group chart of accounts contains no GST/VAT input-tax-receivable account (no tax receivable account of any kind). The group policies are silent on GST receivables, so I cannot pick a group account without inventing one. Additionally, the IN-AP balance in the TB (168,000,000 INR) currently ties exactly to the AP subledger control total, and this journal's credit to IN-AP would break that tie. The journal should therefore stay held and not be posted; a human accountant must first decide where GST input tax credits belong in the group chart of accounts.",
+      "evidence": [
+        "adjustments.json:L294",
+        "map_in.csv:L2",
+        "map_in.csv:L21",
+        "group_coa.csv:L2",
+        "tb_in.csv:L8",
+        "subledger_controls.csv:L7"
+      ],
+      "confidence": "high",
+      "effect_if_approved": {
+        "run": "COMPLETE",
+        "checks_passed": "36 of 36",
+        "issue_after": "changed",
+        "new_issues": [],
+        "control_figures_changed": {}
+      },
+      "independent_runs": [
+        {
+          "outcome": "proposal",
+          "action": "hold_journal",
+          "params": {
+            "journal": "JE-016"
+          },
+          "reason": "",
+          "proposals_sent_back": 0,
+          "model_calls": 10,
+          "reader_calls": 15,
+          "tokens": 66402,
+          "models_used": [
+            "openrouter:z-ai/glm-5.3"
+          ],
+          "texts_withheld": 0,
+          "notes": [],
+          "cut_short_by_service_failure": false
+        },
+        {
+          "outcome": "proposal",
+          "action": "keep_flag",
+          "params": {},
+          "reason": "",
+          "proposals_sent_back": 0,
+          "model_calls": 7,
+          "reader_calls": 13,
+          "tokens": 39110,
+          "models_used": [
+            "openrouter:z-ai/glm-5.3"
+          ],
+          "texts_withheld": 1,
+          "notes": [],
+          "cut_short_by_service_failure": false
+        }
+      ],
+      "issue_fingerprint": "5d864ddf3624fd7c18cb5d2625fb3cb0dba09bc442e90b7a83ac671082f8e621",
+      "issue_key": "999ede93f403d4e86099f48a4e9be0890884a395104289fb821ca19abe133a39",
+      "saved_run": "agent_runs/runs/ISS-006-5d864ddf3624.json"
+    },
+    {
+      "id": "P-008",
+      "issue": "ISS-008",
+      "category": "possible_repeat_journal",
+      "status": "keep_flag",
+      "action": "keep_flag",
+      "params": {},
+      "cause_by_model": "JE-019 is a line-for-line duplicate of JE-014: same entity (US), same date (2024-12-31), same purpose (accrue FY2024 external audit fee), same accounts (debit 6500 Other operating expenses, credit 2200), and same amount (48,000.00 USD). The only differences are the preparer (person-2 vs person-4) and slightly different wording. No source file supports a second, separate audit fee accrual: subledger_controls.csv only covers trade AR/AP, and the group policies are silent on repeat journals. Since JE-014 is already posted and the accrual should only be recorded once, the program's treatment stands (JE-014 posted, JE-019 not posted), and the flag should stay for a human to confirm with the preparers that JE-019 is indeed a repeat and not a second genuine fee.",
+      "evidence": [
+        "adjustments.json:L256",
+        "adjustments.json:L263",
+        "adjustments.json:L268",
+        "adjustments.json:L351",
+        "adjustments.json:L358",
+        "adjustments.json:L363",
+        "tb_us.csv:L24"
+      ],
+      "confidence": "high",
+      "effect_if_approved": null,
+      "independent_runs": [
+        {
+          "outcome": "proposal",
+          "action": "keep_flag",
+          "params": {},
+          "reason": "",
+          "proposals_sent_back": 0,
+          "model_calls": 8,
+          "reader_calls": 11,
+          "tokens": 27684,
+          "models_used": [
+            "openrouter:z-ai/glm-5.3"
+          ],
+          "texts_withheld": 0,
+          "notes": [],
+          "cut_short_by_service_failure": false
+        },
+        {
+          "outcome": "proposal",
+          "action": "keep_flag",
+          "params": {},
+          "reason": "",
+          "proposals_sent_back": 1,
+          "model_calls": 9,
+          "reader_calls": 10,
+          "tokens": 32232,
+          "models_used": [
+            "openrouter:z-ai/glm-5.3"
+          ],
+          "texts_withheld": 0,
+          "notes": [],
+          "cut_short_by_service_failure": false
+        }
+      ],
+      "issue_fingerprint": "04b4d86b503afeb0e9c101fdabc30d4af00312ccd82b75b264c1513ae597cb01",
+      "issue_key": "54c3a3f7869a3bb52decea2f60dc6f00ae5d28c5522de610bdf044f8a5424573",
+      "saved_run": "agent_runs/runs/ISS-008-04b4d86b503a.json"
+    },
+    {
+      "id": "P-011",
+      "issue": "ISS-011",
+      "category": "unusual_booking_rate",
+      "status": "keep_flag",
+      "action": "keep_flag",
+      "params": {},
+      "cause_by_model": "UK booked INV-US-2257 (USD 157,460.00, dated 2024-09-30) at GBP 117,771.13, implying 1.3370 USD/GBP, which is far outside every GBP/USD rate in fx_rates.csv (range 1.2530 to 1.2840) and unlike the rate implied by the identical June (1.2652) and November (1.2730) invoices. However, fx_rates.csv has no rate dated 2024-09-30 and the policies (3 and 5) give no rate for that date, so the files cannot confirm or correct the booked amount. The booking is therefore kept as recorded and the flag should stay for a human to verify the rate used by the UK entity; under policy 5 the effect sits in the exchange difference posted to group account 7300 on elimination.",
+      "evidence": [
+        "intercompany.csv:L9",
+        "intercompany.csv:L8",
+        "intercompany.csv:L10",
+        "fx_rates.csv:L2",
+        "fx_rates.csv:L3",
+        "fx_rates.csv:L4",
+        "fx_rates.csv:L6"
+      ],
+      "confidence": "high",
+      "effect_if_approved": null,
+      "independent_runs": [
+        {
+          "outcome": "proposal",
+          "action": "keep_flag",
+          "params": {},
+          "reason": "",
+          "proposals_sent_back": 0,
+          "model_calls": 5,
+          "reader_calls": 5,
+          "tokens": 19114,
+          "models_used": [
+            "openrouter:z-ai/glm-5.3"
+          ],
+          "texts_withheld": 0,
+          "notes": [],
+          "cut_short_by_service_failure": false
+        },
+        {
+          "outcome": "proposal",
+          "action": "keep_flag",
+          "params": {},
+          "reason": "",
+          "proposals_sent_back": 0,
+          "model_calls": 3,
+          "reader_calls": 3,
+          "tokens": 10928,
+          "models_used": [
+            "openrouter:z-ai/glm-5.3"
+          ],
+          "texts_withheld": 0,
+          "notes": [],
+          "cut_short_by_service_failure": false
+        }
+      ],
+      "issue_fingerprint": "5a995241f91dcd6f8ee3f0f6fcb2b8812d59896be733b282621e31760444c832",
+      "issue_key": "f4dfda10fee0534bd02ee4aeeaab43c7f84bcfa367d409b7ad7d5dc2434e0ed7",
+      "saved_run": "agent_runs/runs/ISS-011-5a995241f91d.json"
+    },
+    {
+      "id": "P-014",
+      "issue": "ISS-014",
+      "category": "subledger_difference",
+      "status": "keep_flag",
+      "action": "keep_flag",
+      "params": {},
+      "cause_by_model": "The UK accounts receivable subledger control total (1,940,000 GBP) does not agree with the UK trial balance Debtors control account 1100 (1,985,000 GBP), a 45,000 GBP difference — the flagged amount. The same control is clean for US and IN: their subledger totals match their TB receivable balances exactly, so this is a UK-specific reconciliation gap. No manual journal (JE-001 to JE-020) or other file in the pack explains the 45,000: the only UK journal hitting account 1100 is JE-011's 9,400 GBP bad-debt write-off, which is posted and does not bridge the gap. Group policies are silent on subledger reconciliations, so the program's flag should stand for a human to obtain and reconcile the UK AR subledger detail.",
+      "evidence": [
+        "subledger_controls.csv:L4",
+        "tb_uk.csv:L4",
+        "subledger_controls.csv:L2",
+        "tb_us.csv:L3",
+        "subledger_controls.csv:L6",
+        "tb_in.csv:L3"
+      ],
+      "confidence": "high",
+      "effect_if_approved": null,
+      "independent_runs": [
+        {
+          "outcome": "proposal",
+          "action": "keep_flag",
+          "params": {},
+          "reason": "",
+          "proposals_sent_back": 1,
+          "model_calls": 18,
+          "reader_calls": 34,
+          "tokens": 174211,
+          "models_used": [
+            "openrouter:z-ai/glm-5.3"
+          ],
+          "texts_withheld": 3,
+          "notes": [],
+          "cut_short_by_service_failure": false
+        },
+        {
+          "outcome": "proposal",
+          "action": "keep_flag",
+          "params": {},
+          "reason": "",
+          "proposals_sent_back": 0,
+          "model_calls": 16,
+          "reader_calls": 37,
+          "tokens": 146627,
+          "models_used": [
+            "openrouter:z-ai/glm-5.3"
+          ],
+          "texts_withheld": 3,
+          "notes": [],
+          "cut_short_by_service_failure": false
+        }
+      ],
+      "issue_fingerprint": "5e669a0b48890ede3cf300be7de95c27fe4ec2583f6bc57a2b14d17b38f9d214",
+      "issue_key": "6e08454f4946ba0adcffeb9ca4c0f0042035e8352ebb80d515477d4c7b9f39ac",
+      "saved_run": "agent_runs/runs/ISS-014-5e669a0b4889.json"
+    },
+    {
+      "id": "P-015",
+      "issue": "ISS-015",
+      "category": "subledger_difference",
+      "status": "keep_flag",
+      "action": "keep_flag",
+      "params": {},
+      "cause_by_model": "The UK accounts payable subledger control (GBP 1,165,000, subledger_controls.csv line 5) does not agree with the UK GL creditors control account 2100 (GBP 1,210,000 credit, tb_uk.csv line 9); the GL is GBP 45,000 higher, matching the flagged amount. Both figures are in GBP, so it is not an FX issue. I checked every manual journal (JE-001 to JE-020) — none posts to UK 2100 — and no 45,000 GBP item appears in intercompany.csv or anywhere else in the UK trial balance, so the source files do not show what makes up the difference. Group policies are silent on subledger-to-GL reconciliations. The flag should therefore stay: a human accountant needs to investigate the UK AP subledger (possible unposted invoice or direct GL entry) before any adjustment could be justified.",
+      "evidence": [
+        "subledger_controls.csv:L5",
+        "tb_uk.csv:L9"
+      ],
+      "confidence": "high",
+      "effect_if_approved": null,
+      "independent_runs": [
+        {
+          "outcome": "proposal",
+          "action": "keep_flag",
+          "params": {},
+          "reason": "",
+          "proposals_sent_back": 0,
+          "model_calls": 15,
+          "reader_calls": 33,
+          "tokens": 90864,
+          "models_used": [
+            "openrouter:z-ai/glm-5.3"
+          ],
+          "texts_withheld": 2,
+          "notes": [],
+          "cut_short_by_service_failure": false
+        },
+        {
+          "outcome": "proposal",
+          "action": "keep_flag",
+          "params": {},
+          "reason": "",
+          "proposals_sent_back": 1,
+          "model_calls": 12,
+          "reader_calls": 29,
+          "tokens": 84044,
+          "models_used": [
+            "openrouter:z-ai/glm-5.3"
+          ],
+          "texts_withheld": 3,
+          "notes": [],
+          "cut_short_by_service_failure": false
+        }
+      ],
+      "issue_fingerprint": "a2dc1b9cf72cb75b96df7793e670abef822d3dd77722d576aa782e94f617f266",
+      "issue_key": "00dd533c3b582f935840cd44d1589bdca7adc5b3284f1570aafc526e66b02ee1",
+      "saved_run": "agent_runs/runs/ISS-015-a2dc1b9cf72c.json"
+    }
+  ],
+  "not_investigated": []
+}
