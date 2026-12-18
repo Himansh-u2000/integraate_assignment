@@ -18,6 +18,7 @@ map-file row breaks a rule:
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from dataclasses import dataclass
 from decimal import Decimal
@@ -67,10 +68,12 @@ class Mapper:
         rules: tuple[MeaningRule, ...],
         map_files: dict[str, str],
         log: IssueLog,
+        cash_name: re.Pattern | None = None,
     ) -> None:
         self.chart = chart
         self.mappings = mappings
         self.rules = rules
+        self.cash_name = cash_name
         self.map_files = map_files
         self.log = log
         self._cache: dict[tuple[str, str], Resolution] = {}
@@ -83,7 +86,28 @@ class Mapper:
             return Resolution(cached.mapping, cached.problem)  # the assumption is reported once
         result = self._resolve(entity, account, books_name)
         self._cache[key] = result
+        if result.mapping is not None:
+            self._check_cash(entity, account, books_name or result.mapping.local_name, result.mapping)
         return result
+
+    def _check_cash(self, entity: str, account: str, name: str, mapping: AccountMapping) -> None:
+        """Flag a bank or cash account mapped to an asset that is not cash. Nothing is changed."""
+        if self.cash_name is None or not self.cash_name.search(name):
+            return
+        group = self.chart[mapping.group_account]
+        cash = sorted(code for code, a in self.chart.items() if a.cash_flow_category == "Cash")
+        if group.type != "Asset" or group.cash_flow_category == "Cash" or not cash:
+            return  # a bank loan or bank charges is not a cash account; a chart with no cash account cannot be checked
+        self.log.record(
+            stage=STAGE,
+            category="cash_account_mapped_outside_cash",
+            message=(f"{mapping.how} maps {entity} {account} ({name}) to {group.code} {group.name}, an asset that is not cash; "
+                     f"the name says it is a bank or cash account, and the group chart's cash account(s): {', '.join(cash)}. "
+                     "The mapping is kept as given and nothing is changed: a person should check it."),
+            action=Action.FLAGGED,
+            file=mapping.ref.file if mapping.ref else None,
+            line=mapping.ref.line if mapping.ref else None,
+        )
 
     def _resolve(self, entity: str, account: str, books_name: str | None) -> Resolution:
         mapping = self.mappings.get(entity, {}).get(account)
@@ -176,7 +200,7 @@ def map_accounts(inputs: LoadedInputs, books: NormalisedBooks, settings: Setting
 
     # 3. Map every trial-balance line.
     stops = log.stop_count()
-    mapper = Mapper(chart, mappings, settings.meaning_rules, map_files, log)
+    mapper = Mapper(chart, mappings, settings.meaning_rules, map_files, log, settings.cash_name)
     by_account: dict[tuple[str, str], list[TBLine]] = defaultdict(list)
     for line in books.lines:
         by_account[(line.entity, line.local_account)].append(line)
@@ -297,7 +321,7 @@ def _read_chart(inputs: LoadedInputs, settings: Settings, log: IssueLog) -> dict
             for problem in problems:
                 _row_stop(log, row.ref, "bad_chart_row", problem)
             continue
-        chart[code] = GroupAccount(code, name, kind, statement, normal, row.ref)
+        chart[code] = GroupAccount(code, name, kind, statement, normal, row.ref, (row.get("cash_flow_category") or "").strip())
     for role, code in settings.accounts:
         account = chart.get(code)
         if account is None:

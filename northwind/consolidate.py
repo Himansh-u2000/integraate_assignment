@@ -391,6 +391,10 @@ class _Consolidator:
 
         The file has no daily rates, so a rate inside the range cannot be
         checked either; one outside it is at least unusual. Nothing is changed.
+        The test is done on the booked amount, which was rounded to the cent:
+        a booking at exactly a rate in the file can imply a rate a hair outside
+        the range (10,160.00 USD at 1.2530 is 8,108.54 GBP, which implies
+        1.25299992...), and that is not unusual.
         """
         for i in invoices:
             if i.booked_currency == i.doc_currency or i.booked_currency != self.gbp:
@@ -400,8 +404,13 @@ class _Consolidator:
                 continue
             implied = i.doc_amount / i.booked_amount
             low, high = min(r.rate for r in given), max(r.rate for r in given)
-            if low <= implied <= high:
+            half_cent = Decimal("0.005")
+            if i.doc_amount / high - half_cent <= i.booked_amount <= i.doc_amount / low + half_cent:
                 continue
+            on_the_day = [r for r in given if r.start == r.end == i.doc_date]
+            day_note = (f"the file's {on_the_day[0].type_name} rate for {i.doc_date} is {on_the_day[0].rate} "
+                        f"({on_the_day[0].ref}), and the booking does not match it" if on_the_day
+                        else f"the file has no rate for {i.doc_date}, so the booking cannot be checked")
             self.log.record(
                 stage=STAGE,
                 category="unusual_booking_rate",
@@ -409,7 +418,7 @@ class _Consolidator:
                     f"{i.ref}: {i.entity} booked {i.doc_ref} ({_show(i.doc_amount)} {i.doc_currency}, dated {i.doc_date}) at "
                     f"{_show(i.booked_amount)} {i.booked_currency}, an implied rate of {implied.quantize(Decimal('0.0001'))} "
                     f"{i.doc_currency} per {self.gbp}. Every {self.gbp}/{i.doc_currency} rate in {self.settings.rates_file} lies "
-                    f"between {low} and {high}, and the file has no rate for {i.doc_date}, so the booking cannot be checked. "
+                    f"between {low} and {high}, and {day_note}. "
                     f"It is kept as booked. Its effect is inside the exchange difference left when intercompany income and "
                     f"expense are eliminated (posted to {self.fx}, policy 5)."
                 ),
@@ -582,6 +591,22 @@ class _Consolidator:
             f"held in {sub.currency}, at the spot rate on {sub.acquisition_date}",
             note_refs, amount_local=goodwill_local, rate=spot.value if spot else None, rate_ref=spot.ref_text if spot else None))
 
+        if spot is None:
+            # Every null this causes is named here, so no null is left without a reason.
+            why = self.rates.why_missing(sub.currency, "spot", sub.acquisition_date, sub.acquisition_date)
+            null_ids = [p.id for p in lines if p.amount_gbp is None] + [f"{entry_id}/{n + 4}"]
+            self.log.record(
+                stage=STAGE,
+                category="acquisition_rate_missing",
+                message=(f"{sub.id} was bought on {sub.acquisition_date}. Goodwill of {_show2(goodwill_local)} {sub.currency} "
+                         f"(policy 4) needs the {sub.currency} spot rate on that day, but {why}. Goodwill at acquisition and the "
+                         "check of the investment against the acquisition note are null, and so is every total that needs them."),
+                action=Action.BLOCKED,
+                amount=goodwill_local,
+                currency=sub.currency,
+                refs=tuple(null_ids),
+            )
+
         # The parent recorded the consideration in its own currency, rounded
         # to the cent; check that, and post what the rounding leaves.
         known = [p.amount_gbp for p in lines]
@@ -696,7 +721,7 @@ class _Consolidator:
                     stage=STAGE,
                     category="nci_share_of_translation",
                     message=(
-                        f"As agreed (emailed question 1), the non-controlling interest takes {_show(100 - sub.ownership_pct)}% of "
+                        f"Working assumption, not confirmed (emailed question 1; no answer on the accounting yet): the non-controlling interest takes {_show(100 - sub.ownership_pct)}% of "
                         f"{sub.id}'s translation difference: {_show2(abs(td_share))} GBP of a {_show2(abs(difference))} GBP "
                         f"{'loss' if difference > 0 else 'gain'} ({assumption}). To turn this off, set "
                         "nci_shares_translation_difference = false in settings; the figures that depend on it then become null."
@@ -774,7 +799,8 @@ class _Consolidator:
             detail = "matches " + self.settings.prior_year_file + ": " + ", ".join(checked)
         failed = self.log.stop_count() - stops
         self.log.gate(stage=STAGE, name="opening_equity_matches_prior_year", passed=failed == 0,
-                      detail=detail if failed == 0 else f"{failed} account(s) differ")
+                      detail=detail if failed == 0 else f"{failed} account(s) differ",
+                      not_checked=[f"opening equity {code}" for code in unknown])
 
     # --- subledgers ----------------------------------------------------------------
 
@@ -904,7 +930,8 @@ class _Consolidator:
         self.log.gate(stage=STAGE, name="eliminated_accounts_empty", passed=failed == 0,
                       detail=f"{cleared} intercompany, investment and pre-acquisition balances are zero"
                       + (f"; not checked (null): {', '.join(unknown)}" if unknown else "")
-                      if failed == 0 else f"{failed} balance(s) not cleared")
+                      if failed == 0 else f"{failed} balance(s) not cleared",
+                      not_checked=unknown)
 
         # The whole group ledger adds up to zero. A null exchange difference is a
         # pair of postings that offset each other, so it can be left out.
@@ -919,7 +946,8 @@ class _Consolidator:
         else:
             detail = f"not checked: {len(nulls)} postings are null (see issues.json)"
         failed = self.log.stop_count() - stops
-        self.log.gate(stage=STAGE, name="group_balances", passed=failed == 0, detail=detail if failed == 0 else "the group ledger does not balance")
+        self.log.gate(stage=STAGE, name="group_balances", passed=failed == 0, detail=detail if failed == 0 else "the group ledger does not balance",
+                      not_checked=() if pairs_only else ["the group ledger total"])
 
     # --- helpers -------------------------------------------------------------------
 

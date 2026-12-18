@@ -95,6 +95,9 @@ class Investigation:
     notes: list = field(default_factory=list)
     withheld: int = 0
     exchanges: list = field(default_factory=list)
+    # True when every model service failed (no credit, network, outage). Such a
+    # run is not the agent's answer: it is saved, but investigated again later.
+    outage: bool = False
 
     def key(self) -> tuple:
         return (self.outcome, self.action, tuple(sorted(self.params.items())))
@@ -102,7 +105,8 @@ class Investigation:
     def summary(self) -> dict:
         return {"outcome": self.outcome, "action": self.action, "params": self.params, "reason": self.reason,
                 "proposals_sent_back": self.tries, "model_calls": self.calls, "tokens": self.tokens,
-                "models_used": self.models, "texts_withheld": self.withheld, "notes": self.notes}
+                "models_used": self.models, "texts_withheld": self.withheld, "notes": self.notes,
+                "cut_short_by_service_failure": self.outage}
 
 
 def investigate_once(ctx: Context, issue: dict, transport) -> Investigation:
@@ -119,6 +123,7 @@ def investigate_once(ctx: Context, issue: dict, transport) -> Investigation:
         raise
     except AgentError as exc:  # the budget, or no model could answer
         result.outcome, result.reason = "escalated", str(exc)
+    result.outage = client.out_of_models
     result.calls, result.tokens = budget.calls, budget.tokens
     result.models, result.notes, result.withheld = client.used, client.notes, guard.withheld
     result.exchanges = client.exchanges
@@ -193,8 +198,11 @@ def investigate_issue(ctx: Context, issue: dict, mode: str, progress=None) -> di
     fingerprint = issue_fingerprint(ctx.baseline.inputs, config, issue)
     path = config.runs_dir / RUNS_FOLDER / f"{issue['id']}-{fingerprint[:12]}.json"
     note = None
-    if mode != FRESH and path.is_file():
-        saved = json.loads(path.read_text(encoding="utf-8"))
+    saved = json.loads(path.read_text(encoding="utf-8")) if mode != FRESH and path.is_file() else None
+    if saved is not None and mode == AUTO and saved.get("finished") is False:
+        # A service failure is not an answer: ask again. --replay still replays it.
+        note = "the saved run was cut short because no model service could answer, so it was investigated again"
+    elif saved is not None:
         try:
             runs = [_replay(ctx, issue, run["exchanges"]) for run in saved["runs"]]
             return _entry(issue, runs, fingerprint, path, SAVED, None)
@@ -212,6 +220,8 @@ def investigate_issue(ctx: Context, issue: dict, mode: str, progress=None) -> di
     path.parent.mkdir(parents=True, exist_ok=True)
     document = {"version": 1, "issue": issue["id"], "category": issue["category"], "issue_fingerprint": fingerprint,
                 "note": "Every request sent to a model service and its answer, exactly. No API key is in here.",
+                # false: a model service failed; a plain investigate asks again, --replay replays this.
+                "finished": not any(run.outage for run in runs),
                 "runs": [{"result": run.summary(), "exchanges": run.exchanges} for run in runs]}
     path.write_text(json.dumps(document, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     return _entry(issue, runs, fingerprint, path, LIVE, note)
@@ -227,7 +237,9 @@ def _replay(ctx: Context, issue: dict, exchanges: list) -> Investigation:
 
 def _entry(issue: dict, runs: list[Investigation], fingerprint: str, path: Path, source: str, note: str | None) -> dict:
     first = runs[0]
-    if any(run.key() != first.key() for run in runs):
+    if any(run.outage for run in runs):
+        status = "not_finished"  # a service failed: no answer to approve, and no disagreement either
+    elif any(run.key() != first.key() for run in runs):
         status = "agent_unsure"
     elif first.outcome == "escalated":
         status = "escalated"
@@ -312,8 +324,13 @@ def plan(settings: Settings, config: AgentConfig) -> list[str]:
             continue
         fingerprint = issue_fingerprint(ctx.baseline.inputs, config, issue)
         path = config.runs_dir / RUNS_FOLDER / f"{issue['id']}-{fingerprint[:12]}.json"
-        lines.append(f"  {issue['id']} {issue['category']}: " + ("saved run found, would replay with no model call"
-                                                               if path.is_file() else f"would call a model ({config.independent_runs} independent runs)"))
+        if path.is_file() and json.loads(path.read_text(encoding="utf-8")).get("finished") is not False:
+            what = "saved run found, would replay with no model call"
+        elif path.is_file():
+            what = f"saved run was cut short by a service failure; would call a model again ({config.independent_runs} independent runs)"
+        else:
+            what = f"would call a model ({config.independent_runs} independent runs)"
+        lines.append(f"  {issue['id']} {issue['category']}: {what}")
     skipped = sorted({i["category"] for i in ctx.baseline.issues} - set(config.categories))
     lines.append(f"Left to code, not investigated: {', '.join(skipped)}")
     return lines

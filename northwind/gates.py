@@ -30,9 +30,11 @@ class GateResult:
     name: str
     result: str
     detail: str
+    not_checked: tuple[str, ...] = ()  # parts the gate could not check because an input is null
 
     def to_json(self) -> dict:
-        return {"stage": self.stage, "gate": self.name, "result": self.result, "detail": self.detail}
+        return {"stage": self.stage, "gate": self.name, "result": self.result, "detail": self.detail,
+                "not_checked": list(self.not_checked)}
 
 
 class IssueLog:
@@ -70,9 +72,13 @@ class IssueLog:
         """
         return self._add(Severity.STOP, stage, category, message, Action.BLOCKED, details)
 
-    def gate(self, *, stage: str, name: str, passed: bool, detail: str) -> None:
-        """Record a gate result. A failed gate stops the run."""
-        self._gates.append(GateResult(stage, name, PASS if passed else STOP, detail))
+    def gate(self, *, stage: str, name: str, passed: bool, detail: str, not_checked=()) -> None:
+        """Record a gate result. A failed gate stops the run.
+
+        PASS means nothing it checked was wrong. What it could not check (a null
+        input) is listed in not_checked, so a PASS never hides an unchecked part.
+        """
+        self._gates.append(GateResult(stage, name, PASS if passed else STOP, detail, tuple(not_checked)))
         if not passed:
             raise StopRun(stage)
 

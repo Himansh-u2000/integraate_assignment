@@ -1,0 +1,88 @@
+{
+  "statement": "Consolidated statement of changes in equity",
+  "group": "Northwind Group",
+  "period": "2024-01-01 to 2024-12-31",
+  "currency": "GBP",
+  "columns": {
+    "share_capital": "account 3100",
+    "retained_earnings": "account 3200, plus the year's profit or loss",
+    "translation_reserve": "account 3300",
+    "owners_total": "equity attributable to owners of the parent",
+    "non_controlling_interest": "account 3400",
+    "total": "total equity"
+  },
+  "signs": "equity is positive; a negative amount reduces it",
+  "opening_balance": "equals prior_year_group.csv (gate equity_rolls_forward)",
+  "rows": [
+    {
+      "row": "opening",
+      "label": "Balance at 1 January 2024",
+      "share_capital": 1250000.00,
+      "retained_earnings": 12604747.93,
+      "translation_reserve": 412350.00,
+      "owners_total": 14267097.93,
+      "non_controlling_interest": 0.00,
+      "total": 14267097.93
+    },
+    {
+      "row": "profit",
+      "label": "Profit for the year",
+      "share_capital": 0.00,
+      "retained_earnings": 2985165.89,
+      "translation_reserve": 0.00,
+      "owners_total": 2985165.89,
+      "non_controlling_interest": 79412.35,
+      "total": 3064578.24
+    },
+    {
+      "row": "translation",
+      "label": "Exchange differences on translating foreign operations (other comprehensive income)",
+      "share_capital": 0.00,
+      "retained_earnings": 0.00,
+      "translation_reserve": 47806.39,
+      "owners_total": 47806.39,
+      "non_controlling_interest": -21620.63,
+      "total": 26185.76
+    },
+    {
+      "row": "total_comprehensive_income",
+      "label": "Total comprehensive income for the year",
+      "share_capital": 0.00,
+      "retained_earnings": 2985165.89,
+      "translation_reserve": 47806.39,
+      "owners_total": 3032972.28,
+      "non_controlling_interest": 57791.72,
+      "total": 3090764.00
+    },
+    {
+      "row": "acquisition",
+      "label": "Acquisition of Northwind India Pvt Ltd (IN): non-controlling interest at acquisition",
+      "share_capital": 0.00,
+      "retained_earnings": 0.00,
+      "translation_reserve": 0.00,
+      "owners_total": 0.00,
+      "non_controlling_interest": 1285958.29,
+      "total": 1285958.29
+    },
+    {
+      "row": "rounding_difference",
+      "label": "Rounding difference (the rounded rows above, without the subtotal, against the rounded closing balance)",
+      "share_capital": 0.00,
+      "retained_earnings": 0.00,
+      "translation_reserve": 0.00,
+      "owners_total": 0.00,
+      "non_controlling_interest": 0.00,
+      "total": 0.00
+    },
+    {
+      "row": "closing",
+      "label": "Balance at 31 December 2024",
+      "share_capital": 1250000.00,
+      "retained_earnings": 15589913.82,
+      "translation_reserve": 460156.39,
+      "owners_total": 17300070.21,
+      "non_controlling_interest": 1343750.01,
+      "total": 18643820.22
+    }
+  ]
+}

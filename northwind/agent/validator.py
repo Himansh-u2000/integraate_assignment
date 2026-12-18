@@ -122,6 +122,14 @@ def compare(baseline: EngineRun, trial: EngineRun, issue: dict) -> tuple[list, d
     worse = [gate for (stage, gate), result in before.items() if result == "PASS" and after.get((stage, gate)) != "PASS"]
     if worse:
         problems.append(f"these checks would fail: {', '.join(worse)}")
+    # A person may overrule the engine's account rules (the engine keeps the decision and flags it);
+    # the agent may not propose that. The rules are the engine's own, so there is one set, not two.
+    rule_flags = ("decision_breaks_keyword_rule", "cash_account_mapped_outside_cash")
+    known_breaks = {_key(i) for i in baseline.issues if i["category"] in rule_flags}
+    breaks = [i for i in trial.issues if i["category"] in rule_flags and _key(i) not in known_breaks]
+    if breaks:
+        problems.append("the mapping goes against the engine's own account rules, which only a person may overrule:")
+        problems.extend(Text(i["message"], capped=False, reader=False) for i in breaks)
     same = _key(issue)
     if any(_key(i) == same for i in trial.issues):
         problems.append(f"{issue['id']} would stay exactly as it is, so the proposal changes nothing about it")

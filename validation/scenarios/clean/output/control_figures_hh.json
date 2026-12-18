@@ -1,0 +1,114 @@
+{
+  "group_revenue": 28340731.44,
+  "group_profit": 2872300.08,
+  "profit_owners": 2811442.02,
+  "profit_nci": 60858.06,
+  "nci_closing": 1325107.53,
+  "goodwill_closing": 1375815.07,
+  "translation_reserve_movement": 44487.34,
+  "total_assets": 28580701.92,
+  "total_equity": 18448134.81,
+  "intercompany_difference": {
+    "amount": 5744.76,
+    "between": "US says 510,774.14, UK booked 505,029.38 (US's invoices to UK total 640,000.00 USD; UK recorded 640,000.00 USD)",
+    "causes": [
+      {
+        "cause": "in transit at the year end, recorded for UK at the closing rate (policy 5)",
+        "amount": 0.00,
+        "source_rows": [],
+        "postings": []
+      },
+      {
+        "cause": "UK's foreign-currency payable retranslated at the closing rate (policy 3)",
+        "amount": 5744.76,
+        "source_rows": [
+          "fx_rates.csv:L6",
+          "tb_uk.csv:L10"
+        ],
+        "postings": [
+          "tb_uk.csv:L10/revalue"
+        ]
+      }
+    ],
+    "unexplained": 0.00,
+    "rounding_difference": 0.00,
+    "income_and_expense": {
+      "amount": -4246.91,
+      "between": "US says 500,782.47, UK booked 505,029.38 (US's invoices to UK total 640,000.00 USD; UK recorded 640,000.00 USD)",
+      "causes": [
+        {
+          "cause": "in transit at the year end, recorded for UK at the closing rate (policy 5)",
+          "amount": 0.00,
+          "source_rows": [],
+          "postings": []
+        },
+        {
+          "cause": "exchange difference: income at the seller's average rate, expense at the buyer's booking rates (policy 5, to 7300)",
+          "amount": -4246.91,
+          "source_rows": [
+            "intercompany.csv:L2",
+            "intercompany.csv:L3",
+            "intercompany.csv:L4",
+            "intercompany.csv:L5",
+            "intercompany.csv:L6",
+            "intercompany.csv:L7",
+            "intercompany.csv:L8",
+            "intercompany.csv:L9",
+            "intercompany.csv:L10",
+            "intercompany.csv:L11",
+            "tb_uk.csv:L22",
+            "tb_us.csv:L19"
+          ],
+          "postings": [
+            "elim/ic-pl/US-UK/3"
+          ]
+        }
+      ],
+      "unexplained": 0.00,
+      "rounding_difference": 0.00
+    }
+  },
+  "sgd_bank_gbp": 23405.50,
+  "journals": {
+    "posted": 18,
+    "rejected": 0,
+    "held_for_review": 0
+  },
+  "null_reasons": {},
+  "basis": {
+    "currency": "GBP, rounded to 2 places once, from full precision",
+    "group_revenue": "revenue section of profit_and_loss.json: accounts 4100, 4200 after eliminations",
+    "group_profit": "profit for the year in profit_and_loss.json: every profit and loss account after eliminations",
+    "profit_owners": "group profit less the non-controlling interest's share",
+    "profit_nci": "the non-controlling interest's share of profit since acquisition (entries nci/*/profit in eliminations.csv)",
+    "nci_closing": "account 3400 in the balance sheet",
+    "goodwill_closing": "account 1700 for IN: goodwill in its own currency at the closing rate (policy 4)",
+    "translation_reserve_movement": "account 3300: closing less opening (prior_year_group.csv); owners' share only",
+    "total_assets": "every asset account in the balance sheet",
+    "total_equity": "equity attributable to owners plus the non-controlling interest",
+    "intercompany_difference": "seller's receivable at the closing rate less the buyer's payable as it booked it, split into its causes",
+    "sgd_bank_gbp": "the UK's SGD bank account retranslated at the GBP/SGD closing rate (policy 3)",
+    "journals": {
+      "posted": [
+        "JE-001",
+        "JE-002",
+        "JE-003",
+        "JE-004",
+        "JE-005",
+        "JE-006",
+        "JE-007",
+        "JE-008",
+        "JE-009",
+        "JE-010",
+        "JE-011",
+        "JE-012",
+        "JE-013",
+        "JE-014",
+        "JE-015",
+        "JE-016",
+        "JE-018",
+        "JE-020"
+      ]
+    }
+  }
+}

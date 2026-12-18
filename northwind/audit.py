@@ -22,6 +22,7 @@ from pathlib import Path
 from . import pipeline
 from .fingerprint import text_fingerprint
 from .settings import Settings
+from .write import encode_json
 
 
 class AuditError(Exception):
@@ -35,7 +36,8 @@ def explain(settings: Settings, name: str, full: bool = False) -> str:
     if key is None:
         control = _control_entry(settings, name)
         if control is not None:
-            return f"{name} (control figure, from {settings.control_figures_file}):\n{json.dumps(control, indent=2)}"
+            # encode_json, not json.dumps: the file's amounts are read back as Decimals
+            return f"{name} (control figure, from {settings.control_figures_file}):\n{encode_json(control).decode('utf-8').rstrip()}"
         raise AuditError(f"no figure, account or posting called {name!r}. Try a control figure such as total_assets, "
                          "an account such as 1100, or a key from lineage.json")
     if key in postings:
@@ -46,6 +48,9 @@ def explain(settings: Settings, name: str, full: bool = False) -> str:
     lines = [f"{key}: {figure['label']} = {_amount(figure['amount'])} GBP"]
     if figure["null_postings"]:
         lines.append(f"  null because these postings are null: {', '.join(figure['null_postings'])} (see issues.json)")
+    elif figure["amount"] is None:
+        reason = (_control_entry(settings, "null_reasons") or {}).get(name)
+        lines.append(f"  null: {reason or 'see issues.json'}")
     by_account: dict[str, list[str]] = {}
     for pid in figure["postings"]:
         by_account.setdefault(postings[pid]["group_account"], []).append(pid)

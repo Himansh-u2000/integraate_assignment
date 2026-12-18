@@ -116,6 +116,7 @@ class GroupAccount:
     statement: str  # BS or PL
     normal_balance: str  # Debit or Credit
     ref: SourceRef
+    cash_flow_category: str = ""  # "Cash" for cash and cash equivalents
 
 
 @dataclass(frozen=True)

@@ -189,6 +189,8 @@ class _Builder:
     def reason(self, figure: Figure) -> str | None:
         if figure.amount is not None:
             return None
+        if figure.key == "control.sgd_bank_gbp" and self.sgd_problem:
+            return self.sgd_problem
         names = list(figure.nulls)
         issues = self.issues_about(names)
         listed = ", ".join(names[:4]) + (f" and {len(names) - 4} more" if len(names) > 4 else "")
@@ -526,8 +528,6 @@ class _Builder:
                 document[key] = self.shown(figure)
                 if figure.amount is None:
                     reasons[key] = self.reason(figure)
-        if self.sgd_problem:
-            reasons["sgd_bank_gbp"] = self.sgd_problem
         accounts = self.settings.account
         journal_ids = defaultdict(list)
         for journal in self.ledger.journals:
@@ -551,15 +551,25 @@ class _Builder:
         return document
 
     def sgd_bank(self) -> Figure:
+        key, label = "control.sgd_bank_gbp", "UK SGD bank account in GBP"
         lines = [m for m in self.ledger.lines if m.kind == "tb" and m.line.txn_currency == "SGD"]
+        # One account may come as several lines (for example one per cost centre): they are added up.
+        accounts = sorted({(m.line.entity, m.line.local_account) for m in lines})
         self.sgd_problem = None
-        if len(lines) != 1:
-            self.sgd_problem = f"expected one SGD bank line in the trial balances, found {len(lines)}"
-            return self.make("control.sgd_bank_gbp", "UK SGD bank account in GBP", [], PLUS)
-        line = lines[0]
-        account = line.group_account
-        postings = [self.index[line.id]] + [p for p in self.by_account[account] if line.id in p.derived_from and p.id != line.id]
-        return self.make("control.sgd_bank_gbp", "UK SGD bank account in GBP", postings, PLUS, (account,))
+        if len(accounts) != 1:
+            found = ", ".join(f"{e} {a}" for e, a in accounts) or "none"
+            self.sgd_problem = (f"Cannot be worked out: the trial balances should hold exactly one SGD account (the SGD bank), "
+                                f"but hold {len(accounts)} ({found}). Nothing is put in its place.")
+            self.log.record(stage=STAGE, category="sgd_bank_not_found", action=Action.BLOCKED,
+                            message=f"sgd_bank_gbp is null. {self.sgd_problem}", refs=tuple(m.id for m in lines))
+            figure = Figure(key, label, None, (), (), ())
+            self.figures[key] = figure
+            return figure
+        postings = []
+        for line in lines:
+            postings.append(self.index[line.id])
+            postings += [p for p in self.by_account[line.group_account] if line.id in p.derived_from and p.id != line.id]
+        return self.make(key, label, postings, PLUS, tuple(sorted({line.group_account for line in lines})))
 
     def intercompany_difference(self) -> dict:
         def block(recs) -> dict:
@@ -685,7 +695,8 @@ class _Builder:
                               + (f"; opening {', '.join(unchecked)} null, so not checked (see issues.json)" if unchecked else "")
                               + "; profit, other comprehensive income and the acquisition carry it to the closing balance "
                               "sheet; profit agrees with the profit and loss")
-                      if failed == 0 else f"{failed} problem(s)")
+                      if failed == 0 else f"{failed} problem(s)",
+                      not_checked=[f"opening {c}" for c in unchecked])
 
     def check_recomputed(self) -> None:
         """Key figures worked out a second way, from the postings and rates alone."""
@@ -695,11 +706,14 @@ class _Builder:
         null_both: list[str] = []
 
         def compare(what: str, ours: Decimal | None, again: Decimal | None) -> None:
-            if ours is None or again is None:
-                if (ours is None) != (again is None):
-                    problems.append(f"{what}: one way gives null, the other {ours if ours is not None else again}")
-                else:
-                    null_both.append(what)
+            if ours is None:
+                # A null figure claims nothing, so there is nothing to check. The second way
+                # may need fewer inputs and give a number; it is not used in place of the null.
+                null_both.append(what if again is None else f"{what} (null in the statements)")
+                return
+            if again is None:
+                # A number that the second way cannot back up is a real problem.
+                problems.append(f"{what}: the statements give {ours}, but the second way gives null")
                 return
             if abs(ours - again) > tolerance:
                 problems.append(f"{what}: {ours} against {again}")
@@ -748,7 +762,8 @@ class _Builder:
                       detail=(f"{counted} foreign-currency amounts equal their local amount divided by their rate; "
                               f"recomputed and equal: {', '.join(done)}"
                               + (f"; null both ways: {', '.join(null_both)}" if null_both else ""))
-                      if not problems else f"{len(problems)} figure(s) differ")
+                      if not problems else f"{len(problems)} figure(s) differ",
+                      not_checked=null_both)
 
     def check_every_row_used(self) -> None:
         """Nothing disappears: each row that carries an amount reaches a posting or an issue."""
@@ -810,14 +825,17 @@ class _Builder:
                 for issue_id in self.issues_about(figure.nulls):
                     by_issue[issue_id].append(key)
         issues = {i.id: i for i in self.log.issues}
+        all_null = {key for key, figure in self.control.items() if figure.amount is None}
         for issue_id, keys in sorted(by_issue.items()):
             root = issues[issue_id]
+            rest = ("Every other figure is complete." if set(keys) == all_null else
+                    "Other figures are null as well, for other reasons; null_reasons in the control figures file lists every one.")
             self.log.record(
                 stage=STAGE,
                 category="figures_null",
                 message=(f"Because of {issue_id} ({root.category}), these control figures are null: {', '.join(keys)}. "
                          "No value is put in their place; control_figures file null_reasons and the statements say the same. "
-                         "Every other figure is complete."),
+                         + rest),
                 action=Action.BLOCKED,
                 file=root.file,
                 line=root.line,

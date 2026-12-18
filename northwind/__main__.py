@@ -126,6 +126,11 @@ def _print_summary(settings: Settings, result: pipeline.RunResult) -> None:
     passed = sum(1 for gate in result.gates if gate.result == "PASS")
     print(f"Northwind consolidation FY{settings.fy_end.year}: {result.status}")
     print(f"  gates passed: {passed} of {len(result.gates)}; issues recorded: {len(result.issues)}")
+    partial = [gate for gate in result.gates if gate.not_checked]
+    if partial:
+        print(f"  {len(partial)} of the passed gates could not check everything (an input is null; see run_manifest.json):")
+        for gate in partial:
+            print(f"    {gate.name}: not checked: {', '.join(gate.not_checked)}")
     if result.stopped_at:
         print(f"  stopped at stage {result.stopped_at}:")
         for issue in result.issues:

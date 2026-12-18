@@ -62,6 +62,9 @@ def approve(settings: Settings, config: AgentConfig, proposal_id: str, by: str, 
     if proposal["status"] == "agent_unsure" and not unsure_ok:
         raise ApproveError(f"{proposal_id}: the independent investigations disagreed; read both in proposals.json, "
                            "then add --unsure-ok to approve this one anyway")
+    if proposal["status"] == "not_finished":
+        raise ApproveError(f"{proposal_id} is not finished: a model service could not answer. "
+                           "Run py -m northwind investigate again")
     if proposal["status"] not in ("awaiting_human", "agent_unsure"):
         raise ApproveError(f"{proposal_id} has status {proposal['status']}")
     existing = [d.get("id") for d in read_decisions(settings)["decisions"] if d.get("proposal") == proposal_id]

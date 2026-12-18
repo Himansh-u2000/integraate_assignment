@@ -112,10 +112,17 @@ class ModelClient:
         self.exchanges: list[dict] = []
         self.notes: list[str] = []
         self.used: list[str] = []
+        # Kept across calls: once every model has failed, later calls report the
+        # real failure, not None.
+        self.last_error: ProviderError | None = None
+
+    @property
+    def out_of_models(self) -> bool:
+        """True once every model has failed: a service outage, not an answer."""
+        return self.active >= len(self.services)
 
     def complete(self, conv: Conversation, tools: tuple[dict, ...], *, purpose: str, json_schema: dict | None = None) -> Turn:
         self.budget.check()
-        last: ProviderError | None = None
         while self.active < len(self.services):
             service = self.services[self.active]
             effort = service.choice.reader_effort if purpose == "reader" else service.choice.effort
@@ -131,11 +138,11 @@ class ModelClient:
                 self.active += 1
                 then = "; the next model is used from here on" if self.active < len(self.services) else ""
                 self.notes.append(f"{service.label} could not answer ({exc.kind}: {exc.message}){then}")
-                last = exc
+                self.last_error = exc
                 continue
             self.exchanges.append(record)
             self.budget.spend(turn.tokens)
             if service.label not in self.used:
                 self.used.append(service.label)
             return turn
-        raise AgentError(f"no model could answer (last error: {last})")
+        raise AgentError(f"no model could answer (last error: {self.last_error})")

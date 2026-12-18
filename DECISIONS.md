@@ -14,7 +14,7 @@ The seven decisions that shaped the system. "The AI" means the coding assistant 
 - **Options for the UK's SGD bank** (40,000 SGD; there is no GBP/SGD closing rate): keep the booked 23,010.00 GBP in the totals and flag it; use the opening or average SGD rate; use a market rate from outside the files; null.
 - **Chosen.** `sgd_bank_gbp` is null, and so are cash, the FX line, profit, retained earnings, total assets and total equity. The booked 23,010.00 stays as a fact, next to two null postings for the unknown exchange difference, so `issues.json` shows exactly which part is missing.
 - **Trade-off.** Five of the twelve control figures are null because of one account worth under 0.1% of assets. The reader gets less, but nothing they get is invented. The hand check prints the known parts: profit 2,832,780.95 and assets 28,552,262.95, each before the SGD part.
-- **AI suggestion.** The AI made `sgd_bank_gbp` null but kept the booked value inside the totals, marked `assumed`, and listed it as a choice to push back on. The user rejected it: "null is always better than assumption". **Not taken.**
+- **AI suggestion.** The AI made `sgd_bank_gbp` null but kept the booked value inside the totals, marked `assumed`, and listed it as a choice to push back on. The user rejected it: "null is always better than assumption". **Not taken.** Later, the AI's first draft of `REFLECTION.md` and an outside AI review (ChatGPT) both suggested filling such a gap with the year's average rate once a person approves it. The user rejected that too: flag the affected items and report them, never estimate. **Not taken.**
 
 ## 3. Wrong but fixable → a logged decision that a person can switch off
 

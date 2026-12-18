@@ -1,0 +1,230 @@
+{
+  "statement": "Consolidated balance sheet",
+  "group": "Northwind Group",
+  "as_at": "2024-12-31",
+  "currency": "GBP",
+  "signs": "assets, liabilities and equity are shown as positive amounts; a negative line reduces its section",
+  "rounding": "each line and each total is rounded once from full precision; rounding_difference is what the rounded lines miss of the rounded total",
+  "sections": [
+    {
+      "section": "non_current_assets",
+      "label": "Non-current assets",
+      "lines": [
+        {
+          "key": "1500",
+          "label": "Property, plant and equipment - cost",
+          "accounts": [
+            "1500"
+          ],
+          "amount": 13174020.23
+        },
+        {
+          "key": "1510",
+          "label": "Property, plant and equipment - accumulated depreciation",
+          "accounts": [
+            "1510"
+          ],
+          "amount": -4166669.11
+        },
+        {
+          "key": "1600",
+          "label": "Investments in subsidiaries",
+          "accounts": [
+            "1600"
+          ],
+          "amount": 0.00
+        },
+        {
+          "key": "1610",
+          "label": "Investments in subsidiaries - India",
+          "accounts": [
+            "1610"
+          ],
+          "amount": 0.00
+        },
+        {
+          "key": "1700",
+          "label": "Goodwill",
+          "accounts": [
+            "1700"
+          ],
+          "amount": 1375815.07
+        }
+      ],
+      "rounding_difference": 0.00,
+      "total": 10383166.19
+    },
+    {
+      "section": "current_assets",
+      "label": "Current assets",
+      "lines": [
+        {
+          "key": "1300",
+          "label": "Inventory",
+          "accounts": [
+            "1300"
+          ],
+          "amount": 3218502.18
+        },
+        {
+          "key": "1200",
+          "label": "Trade receivables",
+          "accounts": [
+            "1200"
+          ],
+          "amount": 6758649.06
+        },
+        {
+          "key": "1250",
+          "label": "Intercompany receivables",
+          "accounts": [
+            "1250"
+          ],
+          "amount": 0.00
+        },
+        {
+          "key": "1400",
+          "label": "Prepayments",
+          "accounts": [
+            "1400"
+          ],
+          "amount": 502975.48
+        },
+        {
+          "key": "1100",
+          "label": "Cash and cash equivalents",
+          "accounts": [
+            "1100"
+          ],
+          "amount": 7921075.25
+        }
+      ],
+      "rounding_difference": 0.00,
+      "total": 18401201.97
+    },
+    {
+      "section": "liabilities",
+      "label": "Liabilities",
+      "lines": [
+        {
+          "key": "2100",
+          "label": "Trade payables",
+          "accounts": [
+            "2100"
+          ],
+          "amount": 4109812.70
+        },
+        {
+          "key": "2150",
+          "label": "Intercompany payables",
+          "accounts": [
+            "2150"
+          ],
+          "amount": 0.00
+        },
+        {
+          "key": "2200",
+          "label": "Accruals",
+          "accounts": [
+            "2200"
+          ],
+          "amount": 905515.25
+        },
+        {
+          "key": "2300",
+          "label": "Deferred income",
+          "accounts": [
+            "2300"
+          ],
+          "amount": 443367.92
+        },
+        {
+          "key": "2400",
+          "label": "Income tax payable",
+          "accounts": [
+            "2400"
+          ],
+          "amount": 770007.16
+        },
+        {
+          "key": "2500",
+          "label": "Borrowings",
+          "accounts": [
+            "2500"
+          ],
+          "amount": 3911844.93
+        }
+      ],
+      "rounding_difference": -0.01,
+      "total": 10140547.95
+    },
+    {
+      "section": "equity",
+      "label": "Equity attributable to owners of the parent",
+      "lines": [
+        {
+          "key": "3100",
+          "label": "Share capital",
+          "accounts": [
+            "3100"
+          ],
+          "amount": 1250000.00
+        },
+        {
+          "key": "3200",
+          "label": "Retained earnings",
+          "accounts": [
+            "3200",
+            "profit or loss accounts"
+          ],
+          "amount": 15589913.82
+        },
+        {
+          "key": "3300",
+          "label": "Translation reserve",
+          "accounts": [
+            "3300"
+          ],
+          "amount": 460156.39
+        }
+      ],
+      "rounding_difference": 0.00,
+      "total": 17300070.21
+    },
+    {
+      "section": "non_controlling_interest",
+      "label": "Non-controlling interest",
+      "lines": [
+        {
+          "key": "3400",
+          "label": "Non-controlling interest",
+          "accounts": [
+            "3400"
+          ],
+          "amount": 1343750.01
+        }
+      ],
+      "rounding_difference": 0.00,
+      "total": 1343750.01
+    }
+  ],
+  "totals": {
+    "total_assets": {
+      "amount": 28784368.16,
+      "rounding_difference": 0.00
+    },
+    "total_liabilities": {
+      "amount": 10140547.95,
+      "rounding_difference": 0.00
+    },
+    "total_equity": {
+      "amount": 18643820.22,
+      "rounding_difference": 0.00
+    },
+    "total_liabilities_and_equity": {
+      "amount": 28784368.16,
+      "rounding_difference": -0.01
+    }
+  },
+  "check": "total_assets - total_liabilities_and_equity = 0 at full precision (gate balance_sheet_balances in run_manifest.json)"
+}

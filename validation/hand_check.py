@@ -8,13 +8,19 @@ Run from the repository root, after `python -m northwind run`:
 
     python validation/hand_check.py
 
+or, for another data folder and the outputs the engine wrote from it:
+
+    python validation/hand_check.py --data-dir <folder> --output-dir <folder>
+
 It prints each figure twice (hand and engine) and exits 1 if any differ.
 The same judgement calls are made as in the engine, and each is named below:
-UK 2310 is read as deferred income (2300); the SGD bank is left out, because
-there is no GBP/SGD closing rate; the US investment in the UK equals the UK's
-share capital; 20% of India's translation difference goes to the NCI.
+UK 2310 is read as deferred income (2300); the SGD bank is left out when there
+is no GBP/SGD closing rate (and then the figures that need it must be null);
+the US investment in the UK equals the UK's share capital; 20% of India's
+translation difference goes to the NCI.
 """
 
+import argparse
 import csv
 import json
 import re
@@ -24,8 +30,11 @@ from pathlib import Path
 
 getcontext().prec = 34
 ROOT = Path(__file__).resolve().parent.parent
-DATA = ROOT / "Integraate_Assignment" / "Northwind_TakeHome_v2" / "data"
-OUT = ROOT / "output"
+options = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+options.add_argument("--data-dir", type=Path, default=ROOT / "Integraate_Assignment" / "Northwind_TakeHome_v2" / "data")
+options.add_argument("--output-dir", type=Path, default=ROOT / "output")
+args = options.parse_args()
+DATA, OUT = args.data_dir, args.output_dir
 
 
 def rows(name):
@@ -38,7 +47,12 @@ def money(x):
 
 
 # --- rates: quote currency per 1 base currency, as the file says --------------
-rate = {(r["base_currency"], r["quote_currency"], r["rate_type"]): D(r["rate"]) for r in rows("fx_rates.csv")}
+# Spot rates only for India's acquisition day; another spot (the 2016 one for
+# the UK, say) would otherwise overwrite it here.
+india_bought = next(r for r in rows("entities.csv") if r["entity_id"] == "IN")["acquisition_date"]
+rate = {(r["base_currency"], r["quote_currency"], r["rate_type"]): D(r["rate"]) for r in rows("fx_rates.csv")
+        if r["rate_type"] != "spot" or r["as_of"] == india_bought}
+sgd_closing = rate.get(("GBP", "SGD", "closing"))  # None in the bundle
 usd = {k[2]: v for k, v in rate.items() if k[:2] == ("GBP", "USD")}
 inr = {t: usd[t] * rate["USD", "INR", t] for t in ("closing", "spot", "h2_average")}  # GBP/INR via USD (policy 2)
 
@@ -78,9 +92,15 @@ for r in rows("tb_us.csv"):
         add("US", acc, amt / usd["average"])
     elif acc[0] in "12":
         add("US", acc, amt / usd["closing"])
+sgd_bank = None
 for r in rows("tb_uk.csv"):
     if r["nominal_code"] == "1210":
-        continue  # SGD bank: no GBP/SGD closing rate, so its value is unknown
+        if sgd_closing is None:
+            continue  # SGD bank: no GBP/SGD closing rate, so its value is unknown
+        sgd_bank = D(r["txn_amount"]) / sgd_closing  # policy 3: retranslated at the closing rate
+        add("UK", map_uk["1210"], sgd_bank)
+        add("UK", "7300", D(r["balance"]) - sgd_bank)  # the exchange difference (debit = loss)
+        continue
     acc = map_uk[r["nominal_code"]]
     if acc[0] != "3":
         add("UK", acc, D(r["balance"]))
@@ -169,6 +189,13 @@ profit_known = -total(is_pl)
 cf = json.loads((OUT / "control_figures_hh.json").read_text(encoding="utf-8"), parse_float=D)
 bs = json.loads((OUT / "balance_sheet.json").read_text(encoding="utf-8"), parse_float=D)
 icd = cf["intercompany_difference"]
+
+
+def cause(causes, start):
+    """The engine's amount for a named cause; 0 when it lists none."""
+    return next((c["amount"] for c in causes if c["cause"].startswith(start)), D(0))
+
+
 checks = [
     ("group_revenue", revenue, cf["group_revenue"]),
     ("profit_nci", (1 - own) * india_profit, cf["profit_nci"]),
@@ -176,13 +203,21 @@ checks = [
     ("goodwill_closing", goodwill_closing, cf["goodwill_closing"]),
     ("translation_reserve_movement", reserve_movement, cf["translation_reserve_movement"]),
     ("intercompany_difference", ic_balance_gap, icd["amount"]),
-    ("  cause: in transit", in_transit, icd["causes"][0]["amount"]),
-    ("  cause: UK payable retranslated", uk_payable_loss, icd["causes"][1]["amount"]),
+    ("  cause: in transit", in_transit, cause(icd["causes"], "in transit")),
+    ("  cause: UK payable retranslated", uk_payable_loss, cause(icd["causes"], "UK's foreign-currency payable")),
     ("  income and expense gap", ic_pl_gap, icd["income_and_expense"]["amount"]),
-    ("  cause: in transit", in_transit, icd["income_and_expense"]["causes"][0]["amount"]),
-    ("  cause: exchange difference", ic_fx, icd["income_and_expense"]["causes"][1]["amount"]),
+    ("  cause: in transit", in_transit, cause(icd["income_and_expense"]["causes"], "in transit")),
+    ("  cause: exchange difference", ic_fx, cause(icd["income_and_expense"]["causes"], "exchange difference")),
     ("total liabilities", liabilities, bs["totals"]["total_liabilities"]["amount"]),
 ]
+if sgd_closing is not None:  # every figure is known: check the ones that are null in the bundle too
+    checks += [
+        ("group_profit", profit_known, cf["group_profit"]),
+        ("profit_owners", profit_known - (1 - own) * india_profit, cf["profit_owners"]),
+        ("total_assets", assets_known, cf["total_assets"]),
+        ("total_equity", assets_known - liabilities, cf["total_equity"]),
+        ("sgd_bank_gbp", sgd_bank, cf["sgd_bank_gbp"]),
+    ]
 counts = {"posted": len(posted), "rejected": len(rejected), "held_for_review": len(held)}
 
 width = max(len(c[0]) for c in checks) + 2
@@ -197,10 +232,12 @@ bad += not same
 print(f"{'journals':<{width}}{str(counts)}  {'AGREE' if same else 'DIFFER: engine ' + str(cf['journals'])}")
 print(f"{'':<{width}}rejected {', '.join(rejected)}; held {', '.join(held)}")
 
-print("\nNull in the engine (no GBP/SGD closing rate). The known parts, without the SGD bank, are:")
-for name, hand, engine in [("group_profit", profit_known, cf["group_profit"]),
-                           ("total_assets", assets_known, cf["total_assets"]),
-                           ("sgd_bank_gbp", None, cf["sgd_bank_gbp"])]:
+null_checks = [] if sgd_closing is not None else [("group_profit", profit_known, cf["group_profit"]),
+                                                  ("total_assets", assets_known, cf["total_assets"]),
+                                                  ("sgd_bank_gbp", None, cf["sgd_bank_gbp"])]
+if null_checks:
+    print("\nNull in the engine (no GBP/SGD closing rate). The known parts, without the SGD bank, are:")
+for name, hand, engine in null_checks:
     shown = "unknown" if hand is None else f"{money(hand):,} + the SGD part"
     ok = engine is None
     bad += not ok

@@ -92,6 +92,7 @@ class Settings:
     map_files: tuple[tuple[str, str], ...]  # (entity id, map file)
     group_code_entities: tuple[str, ...]
     meaning_rules: tuple[MeaningRule, ...]
+    cash_name: re.Pattern | None  # names of local bank and cash accounts; None: not checked
     journals_file: str
     instruction_patterns: tuple[InstructionPattern, ...]
     rates_file: str
@@ -239,6 +240,7 @@ def load_settings(
         map_files=tuple(map_files),
         group_code_entities=tuple(group_code_entities),
         meaning_rules=_meaning_rules(mapping),
+        cash_name=_cash_name(mapping),
         journals_file=journals_file,
         instruction_patterns=_instruction_patterns(journals),
         rates_file=rates_file,
@@ -324,6 +326,16 @@ def _accounts(table: dict) -> tuple[tuple[str, str], ...]:
     if len(set(codes)) != len(codes):
         raise SettingsError("[accounts] each role needs its own group account")
     return tuple(zip(ACCOUNT_ROLES, codes))
+
+
+def _cash_name(mapping: dict) -> re.Pattern | None:
+    keywords = mapping.get("cash_keywords", [])
+    if not isinstance(keywords, list) or not all(isinstance(k, str) and _KEYWORD.fullmatch(k) for k in keywords):
+        raise SettingsError("[mapping] cash_keywords must be a list of lower-case words")
+    if not keywords:
+        return None
+    # Whole words, optional plural "s", any case: the same matching as the meaning rules.
+    return re.compile(r"(?<![a-z0-9])(" + "|".join(re.escape(k) for k in keywords) + r")s?(?![a-z0-9])", re.IGNORECASE)
 
 
 def _meaning_rules(mapping: dict) -> tuple[MeaningRule, ...]:

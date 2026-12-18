@@ -9,7 +9,7 @@ Which rate each line gets:
   expense before 1 July                date: together they are the net assets bought
   parent's investment in a subsidiary  historical cost: spot on the acquisition
                                        date (India); for the UK (2016, no rate)
-                                       the UK share capital, as agreed (assumed)
+                                       the UK share capital (working assumption)
   parent's own equity                  its opening carrying amount in the group:
                                        share capital at the historical amount in
                                        prior_year_group.csv; the other equity line
@@ -110,37 +110,46 @@ def translate(
     stops = log.stop_count()
     differences: dict[str, Decimal | None] = {}
     details = []
+    unknown_differences = []
     for entity in inputs.entities:
         if entity.currency == gbp:
             continue
         own = [p for p in postings if p.entity == entity.id]
-        if any(p.amount_gbp is None for p in own):
-            differences[entity.id] = None
-            missing = sorted(p.id for p in own if p.amount_gbp is None)
-            log.record(
-                stage=STAGE,
-                category="translation_difference_unknown",
-                message=f"{entity.id}'s translation difference cannot be worked out, because these lines have no GBP amount: "
-                f"{', '.join(missing)}. It is null.",
-                action=Action.BLOCKED,
-                currency=gbp,
-            )
-            continue
-        amount = -sum((p.amount_gbp for p in own), ZERO)
+        posting_id = f"translation/{entity.id}"
+        unknown = any(p.amount_gbp is None for p in own)
+        amount = None if unknown else -sum((p.amount_gbp for p in own), ZERO)
         differences[entity.id] = amount
+        # An unknown difference is still posted, as a null, so that every total
+        # that includes the translation reserve is null too, never short of it.
         postings.append(
             Posting(
-                id=f"translation/{entity.id}",
+                id=posting_id,
                 kind="translation",
                 entity=entity.id,
                 group_account=settings.account("translation_reserve"),
                 currency=gbp,
                 amount_local=amount,
                 amount_gbp=amount,
-                rule=f"translation difference: the amount that brings {entity.id}'s GBP lines back to zero (policy 2: to 3300)",
+                rule=(f"translation difference: the amount that brings {entity.id}'s GBP lines back to zero (policy 2: to 3300)"
+                      if not unknown else
+                      f"translation difference: unknown (null), because some of {entity.id}'s lines have no GBP amount (policy 2: to 3300)"),
                 derived_from=tuple(p.id for p in own),
             )
         )
+        if unknown:
+            missing = sorted(p.id for p in own if p.amount_gbp is None)
+            log.record(
+                stage=STAGE,
+                category="translation_difference_unknown",
+                message=f"{entity.id}'s translation difference cannot be worked out, because these lines have no GBP amount: "
+                f"{', '.join(missing)}. It is null ({posting_id}), and so is every total that includes it.",
+                action=Action.BLOCKED,
+                currency=gbp,
+                refs=(posting_id,),
+            )
+            details.append(f"{entity.id} not checked (its difference is null)")
+            unknown_differences.append(f"{entity.id} translation difference")
+            continue
         by_formula = t.difference_by_formula(entity, own)
         if by_formula is None:
             continue
@@ -162,6 +171,7 @@ def translate(
         name="translation_difference_rechecked",
         passed=failed == 0,
         detail="; ".join(details) or "no entity needs translating" if failed == 0 else f"{failed} difference(s) disagree",
+        not_checked=unknown_differences,
     )
 
     # 4. Every entity adds to zero in GBP. An unknown exchange difference is a
@@ -196,6 +206,7 @@ def translate(
         name="entities_balance_in_gbp",
         passed=failed == 0,
         detail=detail if failed == 0 else f"{failed} entity(ies) out of balance",
+        not_checked=[f"{e} in GBP" for e in not_checked],
     )
     return TranslatedBooks(tuple(postings), rates, prior, differences, retranslated)
 
@@ -269,7 +280,7 @@ class _Translator:
                 message=(
                     f"{self.parent.id} holds its investment in {sub.id} ({m.id}) at {_show(m.line.amount)} {self.parent.currency}, "
                     f"paid when {sub.id} was bought on {sub.acquisition_date}. Its GBP cost needs the rate on that day, but {why}. "
-                    f"As agreed (emailed question 2), its GBP cost is taken to equal {sub.id}'s share capital, {_show(cost)} GBP "
+                    f"Working assumption, not confirmed (emailed question 2; no answer on the accounting yet): its GBP cost is taken to equal {sub.id}'s share capital, {_show(cost)} GBP "
                     f"({', '.join(p.id for p in sub_capital)}), so there is no goodwill on {sub.id} ({assumption}). "
                     "To turn this off, set investment_without_rate_equals_share_capital = false in settings; the figures "
                     "that depend on it then become null."

@@ -134,7 +134,7 @@
       "amount": 1270000.00,
       "currency": "USD",
       "action": "assumed",
-      "message": "US holds its investment in UK (tb_us.csv:L9) at 1,270,000.00 USD, paid when UK was bought on 2016-03-01. Its GBP cost needs the rate on that day, but fx_rates.csv has no GBP/USD spot rate for 2016-03-01, and no route through another currency; for GBP/USD it has only: opening 2023-12-31 (fx_rates.csv:L2), average 2024-01-01 to 2024-12-31 (fx_rates.csv:L3), h2_average 2024-07-01 to 2024-12-31 (fx_rates.csv:L4), spot 2024-07-01 (fx_rates.csv:L5), closing 2024-12-31 (fx_rates.csv:L6). As agreed (emailed question 2), its GBP cost is taken to equal UK's share capital, 1,000,000.00 GBP (tb_uk.csv:L14), so there is no goodwill on UK (A-INV-UK). To turn this off, set investment_without_rate_equals_share_capital = false in settings; the figures that depend on it then become null.",
+      "message": "US holds its investment in UK (tb_us.csv:L9) at 1,270,000.00 USD, paid when UK was bought on 2016-03-01. Its GBP cost needs the rate on that day, but fx_rates.csv has no GBP/USD spot rate for 2016-03-01, and no route through another currency; for GBP/USD it has only: opening 2023-12-31 (fx_rates.csv:L2), average 2024-01-01 to 2024-12-31 (fx_rates.csv:L3), h2_average 2024-07-01 to 2024-12-31 (fx_rates.csv:L4), spot 2024-07-01 (fx_rates.csv:L5), closing 2024-12-31 (fx_rates.csv:L6). Working assumption, not confirmed (emailed question 2; no answer on the accounting yet): its GBP cost is taken to equal UK's share capital, 1,000,000.00 GBP (tb_uk.csv:L14), so there is no goodwill on UK (A-INV-UK). To turn this off, set investment_without_rate_equals_share_capital = false in settings; the figures that depend on it then become null.",
       "refs": [
         "tb_us.csv:L9",
         "tb_uk.csv:L14"
@@ -197,7 +197,7 @@
       "amount_full": 21708.82496888923413115880215358312,
       "currency": "GBP",
       "action": "assumed",
-      "message": "As agreed (emailed question 1), the non-controlling interest takes 20% of IN's translation difference: 21,708.82 GBP of a 108,544.12 GBP loss (A-NCI-TD-IN). To turn this off, set nci_shares_translation_difference = false in settings; the figures that depend on it then become null.",
+      "message": "Working assumption, not confirmed (emailed question 1; no answer on the accounting yet): the non-controlling interest takes 20% of IN's translation difference: 21,708.82 GBP of a 108,544.12 GBP loss (A-NCI-TD-IN). To turn this off, set nci_shares_translation_difference = false in settings; the figures that depend on it then become null.",
       "refs": [
         "translation/IN",
         "nci/IN/translation/1",

@@ -20,225 +20,265 @@
       "tb_us.csv": "b885f686b884fc16d187ad3440b3fbb4e7a32960c944f769895d2f75379974d4"
     },
     "decisions_file": "5cb0ed1eef52326df32148aa18aa29f01b3421bc94dd0597c2f3beca2a53b99f",
-    "settings_file": "6ba71ece02704c73ea57a1e123099a26fd23de3848ff73700c0b7055e9e22226",
-    "code": "efd587c9ea8ea41cea28c7daaca2373ea5c72ae34cf7dc9f5b956e3aad6d598d"
+    "settings_file": "99fe371e791838d74d1616a1b8ada6bd1b11b063bf42d57b44b261e927e68b6c",
+    "code": "d2903bc4855bd8b0a10d133947b1e2cd8d7bc1f29189778bee366fb2f8f84b10"
   },
   "gates": [
     {
       "stage": "1 load",
       "gate": "inputs_present",
       "result": "PASS",
-      "detail": "15 of 15 data files found; decisions file found"
+      "detail": "15 of 15 data files found; decisions file found",
+      "not_checked": []
     },
     {
       "stage": "1 load",
       "gate": "inputs_readable",
       "result": "PASS",
-      "detail": "3 entities, 68 trial-balance rows, 72 monthly rows, 31 group accounts, 43 map rows, 20 journals, 0 decisions, 12 exchange rates, 4 prior-year rows, 9 intercompany invoices, 6 subledger totals and the acquisition note read"
+      "detail": "3 entities, 68 trial-balance rows, 72 monthly rows, 31 group accounts, 43 map rows, 20 journals, 0 decisions, 12 exchange rates, 4 prior-year rows, 9 intercompany invoices, 6 subledger totals and the acquisition note read",
+      "not_checked": []
     },
     {
       "stage": "2 normalise",
       "gate": "periods_known",
       "result": "PASS",
-      "detail": "US books 2024-01-01..2024-12-31, group from 2024-01-01; UK books 2024-01-01..2024-12-31, group from 2024-01-01; IN books 2024-04-01..2024-12-31, group from 2024-07-01"
+      "detail": "US books 2024-01-01..2024-12-31, group from 2024-01-01; UK books 2024-01-01..2024-12-31, group from 2024-01-01; IN books 2024-04-01..2024-12-31, group from 2024-07-01",
+      "not_checked": []
     },
     {
       "stage": "2 normalise",
       "gate": "values_readable",
       "result": "PASS",
-      "detail": "68 trial-balance lines and 72 monthly amounts read"
+      "detail": "68 trial-balance lines and 72 monthly amounts read",
+      "not_checked": []
     },
     {
       "stage": "2 normalise",
       "gate": "trial_balances_balance",
       "result": "PASS",
-      "detail": "US Dr 43,534,373.43 = Cr 43,534,373.43 USD; UK Dr 15,688,717.72 = Cr 15,688,717.72 GBP; IN Dr 1,805,000,000.00 = Cr 1,805,000,000.00 INR"
+      "detail": "US Dr 43,534,373.43 = Cr 43,534,373.43 USD; UK Dr 15,688,717.72 = Cr 15,688,717.72 GBP; IN Dr 1,805,000,000.00 = Cr 1,805,000,000.00 INR",
+      "not_checked": []
     },
     {
       "stage": "2 normalise",
       "gate": "monthly_figures_agree",
       "result": "PASS",
-      "detail": "IN: 8 ledgers x 9 months agree with tb_in.csv; profit before 2024-07-01 18,000,000.00, after 42,000,000.00 INR"
+      "detail": "IN: 8 ledgers x 9 months agree with tb_in.csv; profit before 2024-07-01 18,000,000.00, after 42,000,000.00 INR",
+      "not_checked": []
     },
     {
       "stage": "2 normalise",
       "gate": "acquisition_note_agrees",
       "result": "PASS",
-      "detail": "IN: completion 2024-07-01, 80%, net assets 678,000,000 INR"
+      "detail": "IN: completion 2024-07-01, 80%, net assets 678,000,000 INR",
+      "not_checked": []
     },
     {
       "stage": "2 normalise",
       "gate": "every_row_used_once",
       "result": "PASS",
-      "detail": "76 lines; every trial-balance and monthly row used, each entity sums to zero"
+      "detail": "76 lines; every trial-balance and monthly row used, each entity sums to zero",
+      "not_checked": []
     },
     {
       "stage": "3 map",
       "gate": "chart_and_maps_valid",
       "result": "PASS",
-      "detail": "31 group accounts; map rows: IN 20, UK 23; group codes used directly by US"
+      "detail": "31 group accounts; map rows: IN 20, UK 23; group codes used directly by US",
+      "not_checked": []
     },
     {
       "stage": "3 map",
       "gate": "map_decisions_valid",
       "result": "PASS",
-      "detail": "0 map_account decision(s) applied"
+      "detail": "0 map_account decision(s) applied",
+      "not_checked": []
     },
     {
       "stage": "3 map",
       "gate": "every_line_mapped",
       "result": "PASS",
-      "detail": "76 lines mapped (1 by assumption, 25 by group code, 28 by map_in.csv, 22 by map_uk.csv)"
+      "detail": "76 lines mapped (1 by assumption, 25 by group code, 28 by map_in.csv, 22 by map_uk.csv)",
+      "not_checked": []
     },
     {
       "stage": "3 map",
       "gate": "statements_consistent",
       "result": "PASS",
-      "detail": "every line cut by month maps to a P&L account, and every other line of a cut entity to a balance-sheet account"
+      "detail": "every line cut by month maps to a P&L account, and every other line of a cut entity to a balance-sheet account",
+      "not_checked": []
     },
     {
       "stage": "3 map",
       "gate": "acquisition_note_matches_books",
       "result": "PASS",
-      "detail": "IN share capital 250,000,000.00 = note; IN reserves at 2024-04-01 410,000,000.00 = note"
+      "detail": "IN share capital 250,000,000.00 = note; IN reserves at 2024-04-01 410,000,000.00 = note",
+      "not_checked": []
     },
     {
       "stage": "4 journals",
       "gate": "journals_accounted_for",
       "result": "PASS",
-      "detail": "20 journals: 16 posted, 2 rejected (JE-006, JE-017), 2 held (JE-016, JE-019)"
+      "detail": "20 journals: 16 posted, 2 rejected (JE-006, JE-017), 2 held (JE-016, JE-019)",
+      "not_checked": []
     },
     {
       "stage": "4 journals",
       "gate": "books_balance_after_journals",
       "result": "PASS",
-      "detail": "108 lines (76 from trial balances, 32 from journals); each entity sums to zero"
+      "detail": "108 lines (76 from trial balances, 32 from journals); each entity sums to zero",
+      "not_checked": []
     },
     {
       "stage": "5 translate",
       "gate": "rates_valid",
       "result": "PASS",
-      "detail": "12 rates, 4 opening equity rows"
+      "detail": "12 rates, 4 opening equity rows",
+      "not_checked": []
     },
     {
       "stage": "5 translate",
       "gate": "every_line_translated",
       "result": "PASS",
-      "detail": "112 postings (33 GBP, 1 assumed equal to UK share capital, 15 average 2024-01-01 to 2024-12-31, 14 average 2024-07-01 to 2024-12-31, 32 closing 2024-12-31, 1 historical, 1 historical cost, 1 opening carrying amount, 4 policy 3, 10 spot at acquisition 2024-07-01); 2 without a GBP amount"
+      "detail": "112 postings (33 GBP, 1 assumed equal to UK share capital, 15 average 2024-01-01 to 2024-12-31, 14 average 2024-07-01 to 2024-12-31, 32 closing 2024-12-31, 1 historical, 1 historical cost, 1 opening carrying amount, 4 policy 3, 10 spot at acquisition 2024-07-01); 2 without a GBP amount",
+      "not_checked": []
     },
     {
       "stage": "5 translate",
       "gate": "translation_difference_rechecked",
       "result": "PASS",
-      "detail": "US 154,486.88 gain (both ways); IN 108,544.12 loss (both ways)"
+      "detail": "US 154,486.88 gain (both ways); IN 108,544.12 loss (both ways)",
+      "not_checked": []
     },
     {
       "stage": "5 translate",
       "gate": "entities_balance_in_gbp",
       "result": "PASS",
-      "detail": "US, UK, IN sum to zero in GBP (2 null revaluation postings left out: they come in pairs that offset each other)"
+      "detail": "US, UK, IN sum to zero in GBP (2 null revaluation postings left out: they come in pairs that offset each other)",
+      "not_checked": []
     },
     {
       "stage": "6 consolidate",
       "gate": "intercompany_read",
       "result": "PASS",
-      "detail": "9 invoices read"
+      "detail": "9 invoices read",
+      "not_checked": []
     },
     {
       "stage": "6 consolidate",
       "gate": "intercompany_reconciled",
       "result": "PASS",
-      "detail": "US/UK: 4 invoices matched, 1 in transit (INV-US-2291), balances and income/expense eliminated"
+      "detail": "US/UK: 4 invoices matched, 1 in transit (INV-US-2291), balances and income/expense eliminated",
+      "not_checked": []
     },
     {
       "stage": "6 consolidate",
       "gate": "investments_eliminated",
       "result": "PASS",
-      "detail": "IN: net assets 678,000,000.00 INR removed against cost 6,543,593.06; goodwill 147,600,000.00 INR, NCI 135,600,000.00 INR; UK: investment 1,000,000.00 against share capital, no goodwill"
+      "detail": "IN: net assets 678,000,000.00 INR removed against cost 6,543,593.06; goodwill 147,600,000.00 INR, NCI 135,600,000.00 INR; UK: investment 1,000,000.00 against share capital, no goodwill",
+      "not_checked": []
     },
     {
       "stage": "6 consolidate",
       "gate": "goodwill_and_nci",
       "result": "PASS",
-      "detail": "goodwill IN 1,375,815.07 at closing; NCI IN: profit share 60,858.06, translation share 21,708.82"
+      "detail": "goodwill IN 1,375,815.07 at closing; NCI IN: profit share 60,858.06, translation share 21,708.82",
+      "not_checked": []
     },
     {
       "stage": "6 consolidate",
       "gate": "opening_equity_matches_prior_year",
       "result": "PASS",
-      "detail": "matches prior_year_group.csv: 3100 1,250,000.00, 3200 12,604,747.93, 3300 412,350.00, 3400 0.00"
+      "detail": "matches prior_year_group.csv: 3100 1,250,000.00, 3200 12,604,747.93, 3300 412,350.00, 3400 0.00",
+      "not_checked": []
     },
     {
       "stage": "6 consolidate",
       "gate": "subledgers_checked",
       "result": "PASS",
-      "detail": "6 subledger totals: 4 agree with the trial balance, 2 differ (flagged)"
+      "detail": "6 subledger totals: 4 agree with the trial balance, 2 differ (flagged)",
+      "not_checked": []
     },
     {
       "stage": "6 consolidate",
       "gate": "entries_balance",
       "result": "PASS",
-      "detail": "9 entries, each adds up to zero"
+      "detail": "9 entries, each adds up to zero",
+      "not_checked": []
     },
     {
       "stage": "6 consolidate",
       "gate": "eliminated_accounts_empty",
       "result": "PASS",
-      "detail": "10 intercompany, investment and pre-acquisition balances are zero"
+      "detail": "10 intercompany, investment and pre-acquisition balances are zero",
+      "not_checked": []
     },
     {
       "stage": "6 consolidate",
       "gate": "group_balances",
       "result": "PASS",
-      "detail": "145 postings add up to zero (2 null revaluation postings left out: they offset each other)"
+      "detail": "145 postings add up to zero (2 null revaluation postings left out: they offset each other)",
+      "not_checked": []
     },
     {
       "stage": "7 statements",
       "gate": "statement_layout_complete",
       "result": "PASS",
-      "detail": "all 31 group accounts appear exactly once in the statements"
+      "detail": "all 31 group accounts appear exactly once in the statements",
+      "not_checked": []
     },
     {
       "stage": "7 statements",
       "gate": "every_null_explained",
       "result": "PASS",
-      "detail": "2 null posting(s), each named in an issue or made from a null posting that is"
+      "detail": "2 null posting(s), each named in an issue or made from a null posting that is",
+      "not_checked": []
     },
     {
       "stage": "7 statements",
       "gate": "balance_sheet_balances",
       "result": "PASS",
-      "detail": "totals are null (2 null postings), but they offset each other, and every known amount balances: assets = liabilities + equity without them"
+      "detail": "totals are null (2 null postings), but they offset each other, and every known amount balances: assets = liabilities + equity without them",
+      "not_checked": []
     },
     {
       "stage": "7 statements",
       "gate": "equity_rolls_forward",
       "result": "PASS",
-      "detail": "opening equals prior_year_group.csv (share_capital, retained_earnings, translation_reserve, non_controlling_interest); profit, other comprehensive income and the acquisition carry it to the closing balance sheet; profit agrees with the profit and loss"
+      "detail": "opening equals prior_year_group.csv (share_capital, retained_earnings, translation_reserve, non_controlling_interest); profit, other comprehensive income and the acquisition carry it to the closing balance sheet; profit agrees with the profit and loss",
+      "not_checked": []
     },
     {
       "stage": "7 statements",
       "gate": "figures_recomputed",
       "result": "PASS",
-      "detail": "87 foreign-currency amounts equal their local amount divided by their rate; recomputed and equal: revenue, goodwill, non-controlling interest, intercompany balances, intercompany income and expense; null both ways: profit, total assets, total equity"
+      "detail": "87 foreign-currency amounts equal their local amount divided by their rate; recomputed and equal: revenue, goodwill, non-controlling interest, intercompany balances, intercompany income and expense; null both ways: profit, total assets, total equity",
+      "not_checked": [
+        "profit",
+        "total assets",
+        "total equity"
+      ]
     },
     {
       "stage": "7 statements",
       "gate": "every_source_row_used",
       "result": "PASS",
-      "detail": "169 trial-balance, monthly, intercompany and journal rows each reach a posting or an issue"
+      "detail": "169 trial-balance, monthly, intercompany and journal rows each reach a posting or an issue",
+      "not_checked": []
     },
     {
       "stage": "7 statements",
       "gate": "every_source_exists",
       "result": "PASS",
-      "detail": "194 source rows named by postings, each a real row of an input file; every figure has postings behind it"
+      "detail": "194 source rows named by postings, each a real row of an input file; every figure has postings behind it",
+      "not_checked": []
     },
     {
       "stage": "8 write",
       "gate": "inputs_unchanged",
       "result": "PASS",
-      "detail": "every input has the same fingerprint as at the start"
+      "detail": "every input has the same fingerprint as at the start",
+      "not_checked": []
     }
   ],
   "outputs": {
@@ -247,7 +287,7 @@
     "consolidated_tb.csv": "90557e7cac959e3fccc1e0a0981b53cf92065aae275d237ebacde6b553416b5d",
     "control_figures_hh.json": "51729a9779aee5fb71bd0e8d4d1d1fc7ed8f59e11d2c567d12ba40edf847c211",
     "eliminations.csv": "5f825552c72bc86ded94753dd68bef221748426679d904a85611a4934196b84b",
-    "issues.json": "e8cecd2a7b3a17da64a5402c6085e6aee66b9fabf32a672922824abd8a3ba3ef",
+    "issues.json": "a720c14aa80239fbabc6610a17703b4a0879b5a54e76f3e15b384fc9ef25320e",
     "lineage.json": "a83bb97b14701f866e9ae624d747f27c42eab6b3e7778e54564ca5f1a6308dbf",
     "profit_and_loss.json": "f6fd4a2d55eba1522d79414da3bf6c5b15e4b27ac8190913d5e9d4edad69e5d5"
   },

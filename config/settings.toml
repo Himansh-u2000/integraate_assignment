@@ -69,6 +69,12 @@ chart_file = "group_coa.csv"
 map_files = { UK = "map_uk.csv", IN = "map_in.csv" }
 group_code_entities = ["US"]
 
+# A local account whose name has one of these words is a bank or cash account.
+# If it is mapped to an asset that is not a cash account in the group chart
+# (cash_flow_category "Cash"), the run flags it in issues.json and keeps the
+# mapping as given: the numbers are not changed, a person decides.
+cash_keywords = ["bank", "cash"]
+
 # Mapping-meaning check. A keyword in the local account name says what type of
 # group account it must map to. Keywords match whole words, with an optional
 # plural "s", ignoring case. When several match, the longest wins, so
@@ -140,9 +146,10 @@ UK = "1600"
 IN = "1610"
 
 [assumptions]
-# Answers to the emailed clarifying questions. Each is marked "assumed" in
-# issues.json. Set to false to turn one off: the figures that depend on it
-# then become null, with the reason.
+# Working assumptions for two of the emailed clarifying questions. No answer
+# on the accounting has come back, so neither is confirmed. Each is marked
+# "assumed" in issues.json. Set to false to turn one off: the figures that
+# depend on it then become null, with the reason.
 #
 # Question 2: the US bought the UK in 2016 and fx_rates.csv has no 2016 rate.
 # Take the investment's GBP cost to equal the UK's share capital (no goodwill).
