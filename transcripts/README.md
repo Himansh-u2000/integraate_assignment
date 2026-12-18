@@ -5,7 +5,7 @@ Every AI session that contributed to this submission, exported in full from the 
 | File | Session | What happened |
 |---|---|---|
 | `session-1-planning.md` | 15–16 December | Reading the brief and the data, finding the traps, alternative approaches, the three clarifying questions, and a hand-off note for the build session |
-| `session-2-build.md` | 16–18 December | The design, build steps 1 to 8, every commit, these documents, then the fixes from an outside review, the live GLM runs (the first ran out of credit), the clean and edited data sets, the reader fix and the last full live run |
+| `session-2-build.md` | 16–18 December | The design, build steps 1 to 8, every commit, these documents, then the fixes from an outside review, the live GLM runs (the first ran out of credit), the clean and edited data sets, the reader fix, the last full live run, and the gate fix from a second review |
 | `session-2-subagent-api-docs.md` | 17 December | A helper agent started in session 2 to read the Gemini and OpenRouter API documentation for the agent layer |
 | `session-2-subagent-dashboard.md` | 18 December | A helper agent (Claude Sonnet) started in session 2 to build the read-only dashboard in `dashboard/`; the main session then checked it in a browser |
 

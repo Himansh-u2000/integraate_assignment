@@ -56,7 +56,7 @@ Each stage ends with gates. Their results are in `output/run_manifest.json`.
 | 7 Statements | every account in the statements once; every null explained by an issue; the balance sheet balances; equity rolls forward from last year's report; figures recomputed a second way; every source row used; every source a posting names exists |
 | 8 Write | inputs unchanged since the run started |
 
-A gate's PASS means that nothing it checked was wrong. What it could not check, because an input is null, is listed in the gate's `not_checked` field in `run_manifest.json`, and `run` prints it. Today one gate has such a part: the second-way recompute of profit, total assets and total equity, which need the missing GBP/SGD rate.
+A gate's PASS means that nothing it checked was wrong. What it could not check, because an input is null, is listed in the gate's `not_checked` field in `run_manifest.json`, and `run` prints it. In the original bundle three gates have such a part, all because of the missing GBP/SGD rate: the SGD bank's two revaluation postings have no GBP amount; the changes in equity cannot be compared with profit and closing equity, which are null; and profit, total assets and total equity cannot be recomputed a second way. `run` and `verify` count these gates.
 
 The tests (in `tests/`) cover: two runs give byte-identical outputs; a STOP leaves no statements; `run` makes no network call; the source files are never modified; the money rules (half-up, no negative zero, no exponent, floats refused); each known data problem gives the expected result; and tampered data. The tampered cases include an unbalanced trial balance, a letter in an amount, a monthly figure that disagrees, profit moved between months, a mid-month acquisition date, a reversed, repeated or zero rate, a missing closing rate, a decision for a journal that does not exist, and an amount written as a JSON number.
 
@@ -84,7 +84,7 @@ These were checked by running the engine on a changed copy of the data (no test 
 
 ## 4. Things the AI got wrong
 
-The brief asks for at least three, each with the commit that fixed it. Rows 1 to 9 and 11 to 24 were committed and then fixed in a later commit.
+The brief asks for at least three, each with the commit that fixed it. Rows 1 to 9 and 11 to 25 were committed and then fixed in a later commit.
 
 | # | What the AI got wrong | How it was found | Wrong in | Fixed in |
 |---|---|---|---|---|
@@ -127,6 +127,12 @@ The brief asks for at least three, each with the commit that fixed it. Rows 1 to
 | # | What the AI got wrong | How it was found | Wrong in | Fixed in |
 |---|---|---|---|---|
 | 21 | **A false alarm from penny rounding.** The booking-rate check divided the invoice by the booked GBP amount and compared the result with the lowest and highest rates in the file. A booking at exactly the closing rate (10,160.00 USD at 1.2530 = 8,108.54 GBP) implies 1.25299992…, a hair below 1.2530, so it was flagged as outside every rate. The message also said the file had no rate for 31 December, although the closing rate is dated that day. The check now allows half a cent for the booked amount's rounding, and names the file's rate for the day when there is one. The bundle's real case (1.3370) is still flagged | The clean data set: its only unexpected issue | `133266c` | `8e00d72` |
+
+**Found by a second outside review.** On 18 December the user shared a second review. It removed one rate (GBP/USD average) from a copy of the clean data and showed that two gates still said PASS over a part they could not check. It was reproduced before anything was fixed.
+
+| # | What the AI got wrong | How it was found | Wrong in | Fixed in |
+|---|---|---|---|---|
+| 25 | **Row 16's fix missed nine gates.** Row 16 added `not_checked`, but nine gates could still pass over a part they could not check without listing it. In the review's run, `balance_sheet_balances` said PASS with "cannot be checked" in its own text and an empty list; `entries_balance` said every entry adds up to zero, but it had skipped one with a null amount; and `balance_sheet.json` still claimed that total assets minus total liabilities and equity is zero, while one side was null. A search of every gate found seven more. `equity_rolls_forward` counted "null on both sides" as agreeing, so even the original bundle said "profit agrees with the profit and loss" while both are null. The others: the pre-acquisition check in `eliminated_accounts_empty`; `translation_difference_rechecked` when the formula needs a missing rate; `intercompany_reconciled` and `investments_eliminated`, which said "eliminated" or "does not agree" when a difference was null and could not be checked; `goodwill_and_nci`; and `every_line_translated`. Each now lists what it could not check and says so in its text; the balance sheet's `check` line says what was actually shown; `verify` counts the gates with an unchecked part. Seven missing-rate cases were run to confirm it. No figure changed | A second outside review, then a search of every gate | `1c784e1`, `133266c`, `b607ccf`; row 16's fix `8e00d72` missed them | `3666b75` |
 
 **Caught before commit** (in the transcripts, never in a commit):
 
