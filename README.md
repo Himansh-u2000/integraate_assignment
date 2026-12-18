@@ -71,6 +71,8 @@ python -m northwind investigate --agent-config config/agent_glm.toml --replay
 
 To look at the results, the issues and the agent's proposals in a browser, run `python dashboard/build_dashboard.py` and open `dashboard/northwind_dashboard.html` ([dashboard/README.md](dashboard/README.md)).
 
+**The dashboard is extra: the brief does not ask for it.** I added it for my own understanding of the data, because the output JSON files are hard to audit by eye. It only reads the data and output files: it never changes them, and no figure comes from it. An AI helper agent built it and I checked it in a browser ([transcript](transcripts/session-2-subagent-dashboard.md)).
+
 ## Test
 
 ```
@@ -89,7 +91,7 @@ python validation/hand_check.py
 | `decisions/decisions.json` | Human-approved fixes: `map_account`, `post_journal`, `hold_journal` (empty so far; format in `northwind/load/decisions_file.py`). `approve` adds to it |
 | `config/agent.toml` | The agent layer: models in fallback order, budgets, which issues it works on, privacy settings. `config/agent_glm.toml` is the same with GLM 5.3 only |
 | `agent_runs/` | `proposals.json`, and every request and answer of each investigation (written by `investigate`; the saved live run is committed) |
-| `dashboard/` | A read-only page to explore the results in a browser |
+| `dashboard/` | Extra, not asked for by the brief: a read-only page I used to audit the results in a browser |
 | `northwind/` | The engine; `northwind/agent/` is the agent layer |
 | `tests/` | Tests |
 | `output/` | Generated files |

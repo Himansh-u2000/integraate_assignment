@@ -2,6 +2,8 @@
 
 A read-only page to explore the consolidation results in a browser.
 
+**Not one of the deliverables.** The brief does not ask for a dashboard. I added it for my own understanding of the data, because the output JSON files are hard to audit by eye. It reads the data and output files and never changes them; every figure on it comes from the engine's outputs. An AI helper agent built it and I checked it in a browser ([transcript](../transcripts/session-2-subagent-dashboard.md)).
+
 ## Build it
 
 ```
